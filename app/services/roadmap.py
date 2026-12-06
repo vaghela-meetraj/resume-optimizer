@@ -80,7 +80,7 @@ def build_learning_roadmap(
     Constructs a personalized, prioritized learning roadmap:
     1. Computes priority: JD Weight * (1 + number of dependent missing skills).
     2. Topologically sorts skills so foundational tools (Docker, SQL, Python) precede advanced tools (Kubernetes, Kafka).
-    3. Returns up to max_skills (default 6) with verified documentation and estimated hours.
+    3. Returns up to max_skills (default 6) with verified documentation links.
     """
     if not missing_skills:
         return []
@@ -121,7 +121,6 @@ def build_learning_roadmap(
                 "rank": rank,
                 "skill": s,
                 "why": meta.get("why", "Key skill required by the target job description."),
-                "est_hours": meta.get("est_hours", 8),
                 "prerequisites": [p for p in meta.get("prerequisites", []) if p.lower() in skill_case_map],
                 "priority_score": round(raw_priorities.get(s, 1.0), 2),
                 "links": meta.get("links", [])
@@ -131,7 +130,6 @@ def build_learning_roadmap(
                 "rank": rank,
                 "skill": s,
                 "why": "Directly requested skill in target job requirements.",
-                "est_hours": 8,
                 "prerequisites": [],
                 "priority_score": round(raw_priorities.get(s, 1.0), 2),
                 "links": [

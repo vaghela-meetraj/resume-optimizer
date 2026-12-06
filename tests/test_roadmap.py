@@ -16,7 +16,7 @@ def test_load_resources():
 
     docker_meta = res["Docker"]
     assert "why" in docker_meta
-    assert "est_hours" in docker_meta
+    assert "est_hours" not in docker_meta
     assert "prerequisites" in docker_meta
     assert "links" in docker_meta
     assert len(docker_meta["links"]) >= 1
@@ -72,7 +72,7 @@ def test_build_learning_roadmap_structure():
         assert item["rank"] == idx
         assert "skill" in item
         assert "why" in item
-        assert item["est_hours"] > 0
+        assert "est_hours" not in item
         assert "prerequisites" in item
         assert "priority_score" in item
         assert isinstance(item["links"], list)
@@ -87,7 +87,7 @@ def test_unknown_skill_fallback():
     assert len(roadmap) == 1
     item = roadmap[0]
     assert item["skill"] == unknown_skill
-    assert item["est_hours"] == 8
+    assert "est_hours" not in item
     assert len(item["links"]) >= 1
     assert "UnicornScriptQuantum" in item["links"][0]["title"]
 

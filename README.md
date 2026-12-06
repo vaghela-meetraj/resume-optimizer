@@ -38,7 +38,7 @@ An intelligent, production-ready career platform that parses resumes against tec
 ### 4. Topological Learning Roadmap (DAG Kahn's Algorithm)
 * **Prerequisite Graph Resolution:** Analyzes technical skill dependencies from [data/resources.json](data/resources.json) using Kahn's topological sorting algorithm.
 * **Pedagogical Ordering:** Ensures foundational technologies (`Linux`, `Git`, `Docker`) strictly precede dependent advanced tools (`Kubernetes`, `CI/CD`).
-* **Enriched Guidance:** Provides estimated learning hours, priority weights based on missing dependent skills, and verified official documentation links.
+* **Enriched Guidance:** Provides priority weights based on missing dependent skills and verified official documentation links.
 
 ### 5. Defensive Multi-Format Ingestion
 * **Format Flexibility:** Ingests digital PDFs, Word documents (`.docx`), or raw pasted text with dynamic UI tab switching.
@@ -182,7 +182,7 @@ python -m pytest
 *All 55 tests pass in ~1.5 seconds:*
 * `test_matching.py`: Boundary precision, canonical normalization, SQL dialect handling.
 * `test_scoring.py`: Section weighting, repetition bonuses, unsectioned fallbacks.
-* `test_roadmap.py`: Topological sorting, DAG prerequisite resolution, hours estimates.
+* `test_roadmap.py`: Topological sorting, DAG prerequisite resolution, priority weights.
 * `test_projects.py`: Curated library matching, fallback generation, schema fixing.
 * `test_llm_chain.py`: Cooldown handling, daily budget limits, sequential provider fallback.
 * `test_llm_validation.py`: Pydantic validation, sentence count tolerances, verb checks.
