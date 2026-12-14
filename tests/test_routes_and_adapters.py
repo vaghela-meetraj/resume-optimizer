@@ -205,3 +205,75 @@ def test_all_jd_skills_matched_skips_llm_and_returns_empty_projects():
     assert body["ProjectIdeas"] == []
     assert body["ProviderUsed"] == "none"
     assert body["AIUsed"] is False
+
+
+def test_analyze_cache_does_not_leak_between_different_matched_stacks():
+    app = create_app()
+
+    class StackAwareChain:
+        provider_names = ["groq"]
+
+        def __init__(self):
+            self.calls = 0
+
+        def execute(self, prompt, missing_skills=None, matched_skills=None, **kwargs):
+            self.calls += 1
+            stack = ", ".join(sorted(matched_skills or []))
+            return {
+                "provider": "groq",
+                "data": {
+                    "ProjectIdeas": [
+                        {
+                            "ProjectTitle": f"{stack} Cache Check A",
+                            "Description": "Tracks service telemetry cleanly.",
+                            "KeySkills": (missing_skills or [])[:2] + (matched_skills or [])[:1],
+                        },
+                        {
+                            "ProjectTitle": f"{stack} Cache Check B",
+                            "Description": "Automates queue workers reliably.",
+                            "KeySkills": (missing_skills or [])[:2] + (matched_skills or [])[:1],
+                        },
+                    ]
+                },
+            }
+
+    chain = StackAwareChain()
+    app.extensions["llm_chain"] = chain
+    client = app.test_client()
+
+    # User A: Python + Flask missing Docker, Redis
+    r1 = client.post(
+        "/analyze",
+        data={
+            "resume_text": "Backend Engineer experienced in building scalable Python and Flask APIs for web apps.",
+            "job_desc": "Senior Backend Engineer role requiring Python, Flask, Docker, and Redis experience.",
+        },
+    )
+    assert r1.status_code == 200
+    assert r1.get_json()["ProviderUsed"] == "groq"
+
+    # User B: Java + Spring Boot also missing Docker, Redis -> must NOT get User A's cached Python projects
+    r2 = client.post(
+        "/analyze",
+        data={
+            "resume_text": "Backend Engineer experienced in building scalable Java and Spring Boot APIs for web apps.",
+            "job_desc": "Senior Backend Engineer role requiring Java, Spring Boot, Docker, and Redis experience.",
+        },
+    )
+    assert r2.status_code == 200
+    b2 = r2.get_json()
+    assert chain.calls == 2
+    assert b2["ProviderUsed"] == "groq"
+    assert "Java" in b2["ProjectIdeas"][0]["ProjectTitle"]
+
+    # Repeat User B -> should hit cache cleanly
+    r3 = client.post(
+        "/analyze",
+        data={
+            "resume_text": "Backend Engineer experienced in building scalable Java and Spring Boot APIs for web apps.",
+            "job_desc": "Senior Backend Engineer role requiring Java, Spring Boot, Docker, and Redis experience.",
+        },
+    )
+    assert r3.status_code == 200
+    assert r3.get_json()["ProviderUsed"] == "cache"
+    assert chain.calls == 2

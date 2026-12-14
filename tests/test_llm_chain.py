@@ -164,6 +164,42 @@ def test_caching_by_sha256_missing_skills():
     assert cached["projects"][0]["name"] == "Cached Project"
 
 
+def test_cache_key_isolates_matched_skills_and_jd_keywords():
+    """Candidates with different stacks or JD emphasis do not collide on shared missing skills."""
+    py_key = compute_llm_cache_key(
+        ["Docker", "Redis"],
+        level="Intermediate",
+        prompt_version="v4",
+        matched_skills=["Python", "Flask"],
+        jd_keywords=["Docker", "Redis", "Python", "Flask"],
+    )
+    py_reordered = compute_llm_cache_key(
+        ["Redis", "Docker"],
+        level="Intermediate",
+        prompt_version="v4",
+        matched_skills=["Flask", "Python"],
+        jd_keywords=["Flask", "Python", "Redis", "Docker"],
+    )
+    java_key = compute_llm_cache_key(
+        ["Docker", "Redis"],
+        level="Intermediate",
+        prompt_version="v4",
+        matched_skills=["Java", "Spring Boot"],
+        jd_keywords=["Docker", "Redis", "Java", "Spring Boot"],
+    )
+    diff_keywords_key = compute_llm_cache_key(
+        ["Docker", "Redis"],
+        level="Intermediate",
+        prompt_version="v4",
+        matched_skills=["Python", "Flask"],
+        jd_keywords=["Docker", "Redis", "Kubernetes", "Terraform"],
+    )
+
+    assert py_key == py_reordered
+    assert py_key != java_key
+    assert py_key != diff_keywords_key
+
+
 def test_chain_stops_before_exceeding_total_timeout(monkeypatch):
     """When total_timeout deadline is exhausted, chain falls back cleanly without starting extra providers."""
     chain = LLMChain(providers=["groq", "openrouter", "gemini"])

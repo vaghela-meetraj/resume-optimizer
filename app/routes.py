@@ -125,7 +125,14 @@ def analyze():
         else:
             # Multi-Tier Project Recommendations: Cache -> LLM Chain (Groq/OpenRouter/Gemini) -> Offline Library
             level = infer_role_level(job_desc)
-            cache_key = compute_llm_cache_key(missing_skills_list, level=level, prompt_version="v4")
+            jd_priority_keywords = extract_jd_priority_keywords(jd_skills, job_desc, top_k=10)
+            cache_key = compute_llm_cache_key(
+                missing_skills_list,
+                level=level,
+                prompt_version="v4",
+                matched_skills=matched_skills_list,
+                jd_keywords=jd_priority_keywords,
+            )
             cached_res = get_cached_projects(cache, cache_key)
 
             provider_used = "template"
@@ -141,7 +148,6 @@ def analyze():
                 logger.info(f"[{request_id}] Testing mode active: using deterministic project response.")
             else:
                 # Primary: Call LLM Chain directly (Groq -> OpenRouter -> Gemini)
-                jd_priority_keywords = extract_jd_priority_keywords(jd_skills, job_desc, top_k=10)
                 prompt = build_prompt(missing_skills_list, matched_skills_list, job_desc, jd_keywords=jd_priority_keywords)
                 llm_chain = current_app.extensions.get("llm_chain")
 

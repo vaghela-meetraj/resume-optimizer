@@ -8,10 +8,23 @@ logger = logging.getLogger(__name__)
 CACHE_TTL_SECONDS = 7 * 24 * 3600  # 7 days
 
 
-def compute_llm_cache_key(missing_skills: List[str], level: str = "mid", prompt_version: str = "v3") -> str:
-    """Generate deterministic SHA256 cache key based on missing skills set, level, and prompt version."""
-    sorted_skills = ",".join(sorted(s.lower().strip() for s in missing_skills))
-    raw_str = f"{sorted_skills}:{level.lower().strip()}:{prompt_version}"
+def compute_llm_cache_key(
+    missing_skills: List[str],
+    level: str = "mid",
+    prompt_version: str = "v4",
+    matched_skills: Optional[List[str]] = None,
+    jd_keywords: Optional[List[str]] = None,
+) -> str:
+    """Generate deterministic SHA256 cache key scoped by skill profile, JD focus, level, and prompt version."""
+    sorted_missing = ",".join(sorted({str(s).lower().strip() for s in missing_skills if str(s).strip()}))
+    parts = [sorted_missing, level.lower().strip(), prompt_version]
+    if matched_skills is not None:
+        sorted_matched = ",".join(sorted({str(s).lower().strip() for s in matched_skills if str(s).strip()}))
+        parts.append(f"m={sorted_matched}")
+    if jd_keywords is not None:
+        sorted_keywords = ",".join(sorted({str(s).lower().strip() for s in jd_keywords if str(s).strip()}))
+        parts.append(f"k={sorted_keywords}")
+    raw_str = "|".join(parts)
     return f"llm_proj_{hashlib.sha256(raw_str.encode('utf-8')).hexdigest()}"
 
 
