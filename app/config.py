@@ -21,4 +21,6 @@ def load_config():
         "LLM_TIMEOUT": float(os.getenv("LLM_TIMEOUT", 15.0)),
         "LOG_LEVEL": os.getenv("LOG_LEVEL", "INFO").upper().strip(),
         "SECRET_KEY": os.getenv("SECRET_KEY", "dev-secret-key-change-in-prod"),
+        "FRONTEND_ORIGIN": os.getenv("FRONTEND_ORIGIN", "").strip(),
+        "IS_PRODUCTION": os.getenv("RENDER", "").lower() == "true" or os.getenv("FLASK_ENV", "").lower() == "production",
     }
