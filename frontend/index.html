@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resume Optimizer | Land Your Dream Role</title>
+    <meta name="description" content="Tailor your resume to any tech job description in seconds. Get an ATS match score, missing skills roadmap, and tailored portfolio project ideas." />
+
+    <!-- Open Graph / Twitter Card -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Resume Optimizer | ATS Match & Skill-Gap Coach" />
+    <meta property="og:description" content="Paste a job description and upload your resume to get an instant ATS match score, prerequisite learning roadmap, and tailored project ideas." />
+    <meta property="og:image" content="/og-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Resume Optimizer | Land Your Dream Role" />
+    <meta name="twitter:description" content="Instant ATS skill matching, topological learning roadmap, and AI portfolio project ideas. Processed in memory—never stored." />
+    <meta name="twitter:image" content="/og-preview.png" />
+
+    <link rel="icon" type="image/png" href="/logo-transparent.png" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <script>
+        if (localStorage.getItem('color-theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+</head>
+<body class="bg-[#fafafa] dark:bg-black text-gray-900 dark:text-white font-sans antialiased selection:bg-primary selection:text-white min-h-screen flex flex-col overflow-x-hidden">
+    <div id="root" class="min-h-screen flex flex-col w-full"></div>
+    <script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

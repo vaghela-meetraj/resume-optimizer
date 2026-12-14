@@ -54,6 +54,7 @@ htmlcov/
 # Builds and packaging
 build/
 dist/
+node_modules/
 *.egg-info/
 *.egg
 
