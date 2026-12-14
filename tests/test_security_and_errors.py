@@ -86,3 +86,17 @@ def test_proxyfix_per_ip_rate_limiting_and_429_json(prod_app):
         assert other_user.status_code == 200
     finally:
         limiter.reset()
+
+
+def test_health_and_root_exempt_from_rate_limit(prod_app):
+    limiter.reset()
+    try:
+        client = prod_app.test_client()
+        # Exceed default_limits (50 per hour) on /health and / from the same IP
+        for _ in range(55):
+            r_health = client.get("/health", headers={"X-Forwarded-For": "203.0.113.99"})
+            assert r_health.status_code == 200
+        r_root = client.get("/", headers={"X-Forwarded-For": "203.0.113.99"})
+        assert r_root.status_code == 200
+    finally:
+        limiter.reset()

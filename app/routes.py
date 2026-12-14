@@ -25,6 +25,7 @@ bp = Blueprint("main", __name__)
 
 
 @bp.route('/')
+@limiter.exempt
 def home():
     return jsonify({"service": "resume-optimizer-api", "status": "ok"})
 
@@ -227,6 +228,7 @@ def clear_cache_endpoint():
 
 
 @bp.route('/health', methods=['GET'])
+@limiter.exempt
 def health_check():
     llm_chain = current_app.extensions.get("llm_chain")
     providers = list(getattr(llm_chain, "provider_names", [])) if llm_chain else []
