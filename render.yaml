@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: resume-optimizer-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 1 --threads 8 --timeout 90 -b 0.0.0.0:$PORT run:app
+    healthCheckPath: /health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: LLM_PROVIDERS
+        value: groq,openrouter,gemini
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CACHE_ADMIN_TOKEN
+        generateValue: true
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false

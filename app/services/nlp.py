@@ -1,8 +1,11 @@
 import json
+import logging
 import os
 import re
 import threading
 import time
+
+logger = logging.getLogger(__name__)
 
 try:
     import spacy
@@ -101,7 +104,7 @@ class NLPProcessor:
             'api', 'apis'
         }
         elapsed_ms = (time.perf_counter() - t0) * 1000
-        print(f"[*] NLP engine initialized in {elapsed_ms:.2f}ms (lightweight, zero model downloads).")
+        logger.info(f"NLP engine initialized in {elapsed_ms:.2f}ms (lightweight, zero model downloads).")
 
     def _load_alias_to_canonical(self):
         alias_map = {}
@@ -119,7 +122,7 @@ class NLPProcessor:
                         for alias in item.get("aliases", []):
                             alias_map[alias.lower().strip()] = canon
             except Exception as e:
-                print(f"[!] Warning: Failed loading alias mapping: {e}")
+                logger.warning(f"Failed loading alias mapping: {e}")
         return alias_map
 
     def _load_tech_patterns(self=None):
@@ -163,7 +166,7 @@ class NLPProcessor:
                         patterns[cat] = r'(?<![a-zA-Z0-9+#&])(' + '|'.join(aliases) + r')(?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))'
                 return patterns
             except Exception as e:
-                print(f"[!] Warning: Failed loading skills.json: {e}")
+                logger.warning(f"Failed loading skills.json: {e}")
 
         # Fallback patterns with lookarounds
         return {
@@ -210,5 +213,5 @@ class NLPProcessor:
             vectors = vectorizer.fit_transform([resume_text, jd_text])
             return float(cosine_similarity(vectors[0:1], vectors[1:2])[0][0] * 100)
         except Exception as e:
-            print(f"[!] Similarity calculation failed: {e}")
+            logger.warning(f"Similarity calculation failed: {e}")
             return 0.0

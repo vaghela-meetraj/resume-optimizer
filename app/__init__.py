@@ -41,6 +41,7 @@ def create_app():
         format="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
     )
     logger = logging.getLogger("app")
+    logger.setLevel(log_level)
 
     if app.config.get("IS_PRODUCTION") and app.config.get("SECRET_KEY") == "dev-secret-key-change-in-prod":
         logger.warning("SECRET_KEY is using the development fallback; set a strong SECRET_KEY in production.")
