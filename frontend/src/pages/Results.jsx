@@ -292,7 +292,7 @@ export default function Results({ analysisState }) {
                     </p>
                     <div className="pt-3 border-t border-gray-100 dark:border-[#222]">
                       <span className="text-[10px] text-gray-500 block mb-1.5 font-semibold uppercase">
-                        Skills Practiced:
+                        Tech Stack:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {processedSkills.map((item) => (
