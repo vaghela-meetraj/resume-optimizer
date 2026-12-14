@@ -8,6 +8,8 @@ A skill-gap analysis and portfolio coaching web app for software and technical r
 [![Flask 3.1](https://img.shields.io/badge/backend-Flask%203.1-green.svg)](https://flask.palletsprojects.com/)
 [![React + Vite](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61dafb.svg)](https://react.dev/)
 
+**[Try the Live App → resume-optimizer-one-gold.vercel.app](https://resume-optimizer-one-gold.vercel.app)**
+
 <br />
 
 <img src="docs/screenshots/home.png" alt="Resume Optimizer Home" width="820" />
@@ -61,7 +63,7 @@ Parses a resume (PDF, DOCX, or pasted text) against a job description, computes 
 ### 3. Multi-Provider LLM Project Recommendations
 - **Fallback Chain:** Queries configured providers in order (**Groq → OpenRouter → Google Gemini**) with per-provider HTTP timeouts, 60-second cooldowns on HTTP `429` responses, and a daily call budget.
 - **Validation & Retry:** Validates generated project ideas with Pydantic and custom structural checks, running a single corrective retry when formatting rules fail.
-- **Offline Fallback & Caching:** Falls back to the curated local project library ([data/projects/](data/projects/)) and static templates when remote providers are unavailable or unconfigured. Caches results in memory by SHA-256 hash of `(missing_skills, role_level, prompt_version)`.
+- **Offline Fallback & Caching:** Falls back to the curated local project library ([data/projects/](data/projects/)) and static templates when remote providers are unavailable or unconfigured. Caches results in memory by SHA-256 hash of `(missing_skills, matched_skills, jd_keywords, role_level, prompt_version)`.
 
 ### 4. Topological Learning Roadmap
 - Resolves missing skill prerequisites from [data/resources.json](data/resources.json) using Kahn's topological sorting algorithm so foundational skills (`Linux`, `Git`, `Docker`, `SQL`) precede dependent tools (`Kubernetes`, `CI/CD`, `PostgreSQL`).
