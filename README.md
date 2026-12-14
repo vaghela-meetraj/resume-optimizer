@@ -1,79 +1,63 @@
-# Resume Optimizer & Skill-Gap Career Coach
+# Resume Optimizer
 
-[![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.14-blue.svg)](https://www.python.org/)
-[![Flask Version](https://img.shields.io/badge/framework-Flask%203.1-green.svg)](https://flask.palletsprojects.com/)
-[![Tests](https://img.shields.io/badge/tests-55%20passed-success.svg)](tests/)
-[![NLP Engine](https://img.shields.io/badge/NLP%20Engine-PhraseMatcher%20%2B%20Lookarounds-blueviolet.svg)](app/services/nlp.py)
-[![Latency](https://img.shields.io/badge/NLP%20Latency-%3C1ms-orange.svg)](app/services/nlp.py)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
+[![Flask 3.1](https://img.shields.io/badge/backend-Flask%203.1-green.svg)](https://flask.palletsprojects.com/)
+[![React + Vite](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61dafb.svg)](https://react.dev/)
 
-An intelligent, production-ready career platform that parses resumes against technical job descriptions, extracts competencies with sub-millisecond precision, computes section-weighted alignment scores, constructs a topologically-sorted prerequisite learning roadmap, and suggests tailored portfolio projects via a resilient multi-provider LLM fallback chain.
+A skill-gap analysis and portfolio coaching web application for software and technical roles. It parses a resume (PDF, DOCX, or pasted text) against a job description, computes a weighted technical skill match score, constructs a prerequisite-ordered learning roadmap, and suggests tailored portfolio projects via a multi-provider LLM fallback chain.
 
 ---
 
-## Key Capabilities
+## Screenshots
 
-### 1. High-Precision NLP Skill Extraction
-* **Zero-Weight Deterministic Phrase Matching:** Combines pre-compiled regex boundary lookarounds with `spaCy`'s blank English `PhraseMatcher` and a canonical dictionary ([data/skills.json](data/skills.json)), executing in **<1ms** with zero neural network weight downloads.
-* **Exact Boundary Lookarounds:** Employs `(?<![a-zA-Z0-9+#&])(...) (?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))` to eliminate common NLP false positives:
-  * Eliminates false substring matches (e.g., `Java` is never falsely extracted when `JavaScript` is present).
-  * Safely detects technical symbols (`C++`, `C#`, `.NET`).
-  * Isolates single-letter languages (`C`, `R`) and ambiguous terms (`Go`) to prevent collisions with prose verbs or acronyms (e.g., *R&D*).
-  * Distinguishes sentence-ending periods (e.g., `"Experience with Docker."`) from file extension dots.
-* **Evaluation Suite:** Includes an automated evaluation harness across 10 engineering domains and sample resumes to benchmark extraction precision and recall against labeled references.
+| Home | Analyze |
+| :---: | :---: |
+| ![Home](docs/screenshots/home.png) | ![Analyze](docs/screenshots/analyze.png) |
 
-### 2. Weighted Scoring Engine v2
-* **Section-Aware Weighting:** Automatically identifies *Requirements / Minimum Qualifications* (base weight `1.0`) versus *Nice to Have / Preferred Qualifications* (base weight `0.5`).
-* **Term Frequency & Repetition Bonus:** Rewards recurring core skills with up to a `+0.5` weighting bonus.
-* **Dialect & Database Credit:** Relational database systems (e.g., PostgreSQL, MySQL) satisfy generic SQL requirements with full credit (`1.0`); general SQL satisfies specific database engine requirements with partial credit (`0.5`).
-* **Semantic Correlation:** Integrates TF-IDF unigram/trigram cosine similarity as a dynamic tie-breaker (up to `+5%`).
-* **True Percentage Scoring:** Removed artificial score ceilings—matching 100% of requirements delivers an honest 100%.
+| Features | Mobile View |
+| :---: | :---: |
+| ![Features](docs/screenshots/features.png) | <img src="docs/screenshots/mobile.png" alt="Mobile Home" width="280" /> |
 
-### 3. Resilient Multi-Provider LLM Fallback Chain
-* **Sequential Provider Priority:** Sequentially queries **Groq** (`qwen/qwen3.8-27b`) $\to$ **OpenRouter** (`openrouter/free`) $\to$ **Google Gemini** (`gemini-2.5-flash`).
-* **Automatic Rate Limit Cooldown:** Intercepts HTTP 429 errors and places rate-limited adapters into an automatic 60-second cooldown window.
-* **Self-Corrective Validation Retry:** Project ideas pass through strict Pydantic and business rule validators. If formatting or overlap criteria fail, validator feedback is injected into a single self-corrective retry.
-* **100% Offline Resilience:** If all external APIs are exhausted or unconfigured, seamlessly falls back to a curated offline project library ([data/projects/](data/projects/)) and deterministic template generators.
-* **7-Day Result Caching:** SHA-256 hashed request caching provides instant sub-10ms responses for repeated queries.
-
-### 4. Topological Learning Roadmap (DAG Kahn's Algorithm)
-* **Prerequisite Graph Resolution:** Analyzes technical skill dependencies from [data/resources.json](data/resources.json) using Kahn's topological sorting algorithm.
-* **Pedagogical Ordering:** Ensures foundational technologies (`Linux`, `Git`, `Docker`) strictly precede dependent advanced tools (`Kubernetes`, `CI/CD`).
-* **Enriched Guidance:** Provides priority weights based on missing dependent skills and verified official documentation links.
-
-### 5. Defensive Multi-Format Ingestion
-* **Format Flexibility:** Ingests digital PDFs, Word documents (`.docx`), or raw pasted text with dynamic UI tab switching.
-* **Deep Security Gates:** Validates raw magic bytes (`%PDF-` for PDF, `PK\x03\x04` for DOCX), rejects scanned PDFs lacking selectable text, enforces a 10-page ceiling, and applies a strict 5MB upload limit.
+### Match Report (Score, Topological Roadmap & Project Ideas)
+![Match Report](docs/screenshots/results.png)
 
 ---
 
-## Evaluation Framework
+## Core Capabilities
 
-The project includes an evaluation suite in [eval/](eval/) designed to measure skill extraction accuracy across technical domains:
+### 1. Deterministic Skill Extraction
+- **Dictionary & Boundary Matching:** Combines pre-compiled boundary regexes with `spaCy`'s blank English `PhraseMatcher` against [data/skills.json](data/skills.json) (159 canonical technical skills and 299 aliases) without external model weight downloads.
+- **Collision Avoidance:** Boundary lookarounds prevent substring false matches (e.g., `Java` inside `JavaScript`, `C` inside `C++`), disambiguate short/ambiguous tokens (`Go`, `C`, `R`, `SOLID`), and preserve trailing punctuation handling.
 
-* **Labeled Test Dataset:** 10 diverse job descriptions (Backend, Frontend, Full-Stack, AI/ML, DevOps, Data Engineering, Mobile, Java, Data Science, Embedded Systems) and sample resumes in `eval/data/`.
-* **Ground-Truth References:** Standardized reference skill sets defined in `eval/labels.json`.
-* **Standard Metrics:** Computes Precision, Recall, Micro-F1, and Macro-F1 across all test documents to guide NLP tuning without relying on subjective impressions.
+### 2. Section-Aware Weighted Scoring
+- **Requirement Weighting:** Distinguishes *Requirements / Minimum Qualifications* (base weight `1.0`) from *Preferred / Nice to Have* sections (base weight `0.5`), plus repetition weighting up to `1.5`.
+- **SQL Dialect Credit:** Specific relational databases (`PostgreSQL`, `MySQL`, etc.) satisfy generic `SQL` requirements with full credit; `SQL` satisfies specific engine requirements with partial credit (`0.5`).
+- **Semantic Tie-Breaker:** Adds up to `+5%` from TF-IDF n-gram cosine similarity (`scikit-learn`).
 
-To run the evaluation suite locally:
-```bash
-python eval/run_eval.py
-```
-Results and extraction error analyses are written to `eval/results/baseline.json`.
+### 3. Multi-Provider LLM Project Recommendations
+- **Fallback Chain:** Queries configured providers in order (**Groq → OpenRouter → Google Gemini**) with per-provider HTTP timeouts, 60-second cooldowns on HTTP `429` responses, and a daily call budget.
+- **Validation & Retry:** Validates generated project ideas with Pydantic and custom structural checks, running a single corrective retry when formatting rules fail.
+- **Offline Fallback & Caching:** Falls back to the curated local project library ([data/projects/](data/projects/)) and static templates when remote providers are unavailable or unconfigured. Caches results in memory by SHA-256 hash of `(missing_skills, role_level, prompt_version)`.
+
+### 4. Topological Learning Roadmap
+- Resolves missing skill prerequisites from [data/resources.json](data/resources.json) using Kahn's topological sorting algorithm so foundational skills (`Linux`, `Git`, `Docker`, `SQL`) precede dependent tools (`Kubernetes`, `CI/CD`, `PostgreSQL`).
+- Prioritizes skills by dependent-skill count and attaches curated official documentation links.
+
+### 5. Defensive Document Ingestion
+- Supports digital PDFs (`pypdf`), Word documents (`.docx` via `python-docx`), and raw pasted text.
+- Enforces a 5 MB upload ceiling (`MAX_CONTENT_LENGTH`), 50,000-character text cap (`MAX_TEXT_LENGTH`), magic-byte checks (`%PDF-`, `PK` + `word/document.xml`), uncompressed DOCX size limits (20 MB XML / 50 MB archive), encrypted/scanned PDF rejection, and a 10-page PDF ceiling.
 
 ---
 
-## Tech Stack & Dependencies
+## Tech Stack
 
-| Component | Technology | Rationale |
-| :--- | :--- | :--- |
-| **Web Framework** | Flask 3.1.3, Werkzeug | Lightweight, predictable routing, application factory pattern |
-| **Rate Limiting** | Flask-Limiter 4.1.1 | In-memory sliding window rate limits (10 req/min on `/analyze`) |
-| **Caching** | Flask-Caching 2.4.1 | Low-latency 7-day SHA-256 key-value result cache |
-| **NLP & Matching** | spaCy 3.8, scikit-learn 1.9 | Sub-millisecond PhraseMatcher (`attr='LOWER'`) + TF-IDF cosine similarity |
-| **LLM Orchestration** | OpenAI SDK, google-genai, Pydantic v2 | Standardized `LLMClient` interface, multi-provider fallback, schema validation |
-| **Document Processing** | pypdf 7.1.0, python-docx 1.2.0 | Memory-buffered extraction for PDF, DOCX paragraphs and tables |
-| **Frontend** | HTML5, Tailwind CSS, Vanilla JS | Zero npm dependencies, responsive layout, dynamic SVG score gauges |
-| **Testing** | pytest 9.2.0 | 55 unit and integration tests passing in ~1.5s |
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend (Vercel)** | React 19, React Router 7, Vite 6, Tailwind CSS 3 |
+| **Backend (Render)** | Python 3.14, Flask 3.1.3, Gunicorn 27.0.1, Flask-Cors 6.0.5, Flask-Limiter 4.1.1, Flask-Caching 2.4.1 |
+| **NLP & Scoring** | spaCy 3.8.13 (`PhraseMatcher`), scikit-learn 1.9.0 (`TfidfVectorizer`) |
+| **Document Parsing** | pypdf 7.1.0, python-docx 1.2.0 |
+| **LLM & Validation** | OpenAI SDK 3.51.0 (Groq / OpenRouter), google-genai 2.16.0 (Gemini), Pydantic 2.14.3 |
 
 ---
 
@@ -81,134 +65,101 @@ Results and extraction error analyses are written to `eval/results/baseline.json
 
 ```text
 ├── app/
-│   ├── __init__.py          # Flask app factory (create_app), logging & security headers
-│   ├── config.py            # Environment configurations with safe defaults
-│   ├── extensions.py        # Shared cache & rate limiter singletons
-│   ├── routes.py            # HTTP controllers (/, /analyze, /health, /api/cache/clear)
-│   ├── llm/                 # Multi-provider LLM fallback chain
-│   │   ├── adapters.py      # Groq, Gemini, OpenRouter, and Template adapters
-│   │   ├── base.py          # LLMClient interface & Pydantic models
-│   │   ├── cache.py         # 7-day SHA-256 request cache
-│   │   ├── chain.py         # Sequential fallback orchestrator & cooldown logic
-│   │   ├── parser.py        # Resilient JSON substring & markdown fence extraction
-│   │   └── validator.py     # Schema rules, overlap checks, and corrective retry feedback
-│   └── services/            # Core business logic
-│       ├── nlp.py           # NLPProcessor singleton & PhraseMatcher
-│       ├── pdf.py           # Defensive PDF/DOCX ingestion & magic-byte checking
-│       ├── projects.py      # Prompt construction & curated library loader
-│       ├── roadmap.py       # Kahn's topological sort prerequisite resolver
-│       ├── scoring.py       # Section weighting v2 & semantic matching
-│       └── skills.py        # Canonical normalization & SQL heuristics
+│   ├── __init__.py          # Flask app factory, ProxyFix, CORS, security headers, JSON error handlers
+│   ├── config.py            # Environment configuration loader
+│   ├── extensions.py        # Shared Flask-Caching and Flask-Limiter instances
+│   ├── routes.py            # HTTP routes (/, /analyze, /health, /api/cache/clear)
+│   ├── llm/                 # Multi-provider LLM chain, adapters, parser, validator, cache
+│   └── services/            # NLP extraction, PDF/DOCX parsing, scoring, roadmap, projects
 ├── data/
 │   ├── projects/            # Curated offline portfolio project library
-│   ├── resources.json       # 44+ verified learning resources with prerequisite graph
-│   └── skills.json          # 1,842-line canonical skills dictionary & aliases
-├── eval/
-│   ├── data/                # 10 labeled job descriptions & 3 resumes
-│   ├── results/             # Benchmark verification records
-│   └── run_eval.py          # Automated evaluation runner (Micro-F1, Precision, Recall)
-├── static/                  # Style sheets and branding assets
-├── templates/               # Responsive Jinja2 frontend template (index.html)
-├── tests/                   # 55 automated unit & integration tests
-├── .env.example             # Documented configuration template
-├── pytest.ini               # Pytest configuration with pythonpath
-├── requirements.txt         # Pinned production dependencies
-└── run.py                   # Application entry point (configurable PORT)
+│   ├── resources.json       # Skill prerequisites and documentation links
+│   └── skills.json          # Canonical technical skills and aliases
+├── docs/
+│   └── screenshots/         # UI screenshots (desktop and mobile)
+├── eval/                    # Labeled JDs, sample resumes, and F1 evaluation runner
+├── frontend/                # React + Vite + Tailwind CSS SPA for Vercel
+│   ├── public/              # Static assets (logo, og-preview.png)
+│   ├── src/                 # Pages (Home, Features, HowItWorks, Analyze, Results), components, API client
+│   └── vercel.json          # SPA rewrites and security headers
+├── static/ & templates/     # Flask-served static assets and Jinja2 template
+├── tests/                   # Automated unit and integration tests
+├── .env.example             # Environment variable template
+├── .python-version          # Python runtime version for Render
+├── Procfile                 # Gunicorn process command
+├── render.yaml              # Render Web Service blueprint
+├── requirements.txt         # Pinned Python dependencies
+└── run.py                   # Local development server entry point
 ```
 
 ---
 
-## Quickstart Guide
+## Local Development
 
-### 1. Clone the Repository
+### 1. Backend Setup
 ```bash
 git clone https://github.com/vaghela-meetraj/resume-optimizer.git
 cd resume-optimizer
-```
 
-### 2. Set Up Virtual Environment
-```bash
-# Create virtual environment
 python3 -m venv .venv
-
-# Activate on macOS / Linux:
-source .venv/bin/activate
-
-# Activate on Windows (PowerShell):
-# .\.venv\Scripts\Activate.ps1
-```
-
-### 3. Install Dependencies
-```bash
+source .venv/bin/activate        # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-```
 
-### 4. Configure Environment
-Copy [.env.example](.env.example) to `.env`:
-```bash
 cp .env.example .env
-```
+# Add API keys in .env (optional; offline curated projects activate if omitted)
 
-Configure API keys in `.env` (optional — offline mode activates automatically if unconfigured):
-```env
-PORT=5001
-LLM_PROVIDERS=groq,openrouter,gemini
-
-GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=qwen/qwen3.8-27b
-
-OPENROUTER_API_KEY=your_openrouter_api_key_here
-OPENROUTER_MODEL=openrouter/free
-
-GOOGLE_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
-```
-
-### 5. Launch the Application
-```bash
 python run.py
 ```
-*Note: The server defaults to port `5001` (avoiding the macOS AirPlay Receiver port `5000` collision). Open your browser to:*
-**http://127.0.0.1:5001/**
+The Flask API runs on `http://127.0.0.1:5001`.
+
+### 2. Frontend Setup (React)
+```bash
+npm install --prefix frontend
+npm run dev --prefix frontend
+```
+The Vite dev server runs on `http://localhost:8008` and proxies `/analyze` and `/health` requests to `http://127.0.0.1:5001`.
 
 ---
 
-## Testing & Quality Assurance
+## Deployment (Render + Vercel)
 
-### Run Unit & Integration Tests
+- **Backend (Render):** Use [render.yaml](render.yaml) / [Procfile](Procfile) (`gunicorn -w 1 --threads 8 --timeout 90 -b 0.0.0.0:$PORT run:app`). Configure `SECRET_KEY`, `CACHE_ADMIN_TOKEN`, `FRONTEND_ORIGIN`, `APP_URL`, and LLM provider keys in Render environment variables. Single-worker (`-w 1`) keeps RAM within Render's 512 MB tier and preserves in-memory cache/rate-limit consistency.
+- **Frontend (Vercel):** Set **Root Directory** to `frontend` and configure `VITE_API_BASE_URL` to point to your Render service URL.
+
+---
+
+## Testing & Evaluation
+
+Run the backend test suite:
 ```bash
 python -m pytest
 ```
-*All 55 tests pass in ~1.5 seconds:*
-* `test_matching.py`: Boundary precision, canonical normalization, SQL dialect handling.
-* `test_scoring.py`: Section weighting, repetition bonuses, unsectioned fallbacks.
-* `test_roadmap.py`: Topological sorting, DAG prerequisite resolution, priority weights.
-* `test_projects.py`: Curated library matching, fallback generation, schema fixing.
-* `test_llm_chain.py`: Cooldown handling, daily budget limits, sequential provider fallback.
-* `test_llm_validation.py`: Pydantic validation, sentence count tolerances, verb checks.
-* `test_uploads.py`: File size caps, corrupted files, scanned PDF detection, DOCX tables.
 
-### Run Benchmark Evaluation
+Run the NLP extraction benchmark against labeled test data:
 ```bash
 python eval/run_eval.py
+```
+
+Build the React production bundle:
+```bash
+npm run build --prefix frontend
 ```
 
 ---
 
 ## REST API Reference
 
-| Endpoint | Method | Rate Limit | Description |
+| Endpoint | Method | Auth / Rate Limit | Description |
 | :--- | :--- | :--- | :--- |
-| `/` | `GET` | None | Renders the primary user interface. |
-| `/analyze` | `POST` | 10 per min | Ingests resume (`resume` file or `resume_text`) and `job_desc`. Returns ATS match score, extracted skills, topological roadmap, and recommended projects. |
-| `/health` | `GET` | None | Returns server health status, loaded NLP engine state, and active LLM providers. |
-| `/api/cache/clear` | `POST`, `GET` | None | Flushes the 7-day SHA-256 project recommendation cache. |
+| `/` | `GET` | None | Renders the legacy Flask UI template. |
+| `/analyze` | `POST` | `10 per min` per IP | Accepts `resume` (PDF/DOCX) or `resume_text`, plus `job_desc`. Returns match score, skills, roadmap, and project ideas. |
+| `/health` | `GET` | None | Returns service health, NLP readiness, and configured LLM providers. |
+| `/api/cache/clear` | `POST` | `X-Admin-Token` header | Clears the in-memory project recommendation cache (disabled unless `CACHE_ADMIN_TOKEN` is set). |
 
 ---
 
-## Security & Privacy Guarantees
+## Security & Privacy
 
-* **In-Memory Streaming:** Resumes are processed strictly in RAM buffers via `io.BytesIO` and are never written to disk.
-* **Prompt Privacy:** Candidate personal details (names, phone numbers, addresses, emails) are stripped prior to external LLM calls; only sanitized technical tokens are sent.
-* **Injection Defense:** User-supplied job descriptions are isolated inside `<job_description>` XML boundaries to prevent prompt hijacking.
-* **Upload Safety:** Strict 5MB limit (`MAX_CONTENT_LENGTH`), magic-byte inspection, and a 10-page extraction ceiling protect against decompression bombs.
+- **In-Memory Processing:** Uploaded files are read strictly into `io.BytesIO` buffers in RAM and are never written to disk or stored in a database.
+- **PII Isolation:** Names, phone numbers, email addresses, home addresses, and raw resume text are never sent to external LLM providers or written to logs. Only extracted canonical technical skills, inferred seniority level, and a 650-character redacted job-description snippet (with emails/phones scrubbed and XML tags stripped) are used for project generation.
+- **API & Proxy Hardening:** Uses Werkzeug `ProxyFix` for per-IP rate limiting behind reverse proxies, strict `FRONTEND_ORIGIN` CORS, structured JSON error responses (`400`, `404`, `405`, `413`, `429`, `500`), and standard security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
