@@ -156,7 +156,7 @@ class OpenRouterAdapter(LLMClient):
         if not self.api_key:
             raise LLMError("OPENROUTER_API_KEY is not configured.")
 
-        from openai import OpenAI, RateLimitError
+        from openai import OpenAI, RateLimitError, BadRequestError
 
         timeout = timeout or float(os.getenv("LLM_TIMEOUT", 15.0))
         max_tokens = max_tokens or int(os.getenv("LLM_MAX_TOKENS", 4000))
@@ -191,7 +191,7 @@ class OpenRouterAdapter(LLMClient):
                     temperature=self.temperature,
                     extra_body={"reasoning": {"max_tokens": 0}}
                 )
-            except Exception:
+            except BadRequestError:
                 response = client.chat.completions.create(
                     model=self.model,
                     messages=[

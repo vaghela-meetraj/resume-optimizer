@@ -1,5 +1,6 @@
 import logging
 import os
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
@@ -27,6 +28,7 @@ class LLMChain:
         self.daily_budget = daily_budget
         self.daily_calls = 0
         self.budget_date = time.strftime("%Y-%m-%d")
+        self._lock = threading.Lock()
 
         # Provider cooldown timestamps: { "groq": 1720000000.0 }
         self.cooldowns: Dict[str, float] = {}
@@ -41,18 +43,29 @@ class LLMChain:
 
     def _reset_budget_if_new_day(self):
         today = time.strftime("%Y-%m-%d")
-        if today != self.budget_date:
-            self.budget_date = today
-            self.daily_calls = 0
-            logger.info("Daily LLM budget counter reset for new date.")
+        with self._lock:
+            if today != self.budget_date:
+                self.budget_date = today
+                self.daily_calls = 0
+                logger.info("Daily LLM budget counter reset for new date.")
 
     def is_in_cooldown(self, provider: str) -> bool:
-        cooldown_until = self.cooldowns.get(provider, 0)
+        with self._lock:
+            cooldown_until = self.cooldowns.get(provider, 0)
         return time.time() < cooldown_until
 
     def set_cooldown(self, provider: str, retry_after: int = 60):
-        self.cooldowns[provider] = time.time() + max(10, retry_after)
+        with self._lock:
+            self.cooldowns[provider] = time.time() + max(10, retry_after)
         logger.warning(f"Provider '{provider}' set to cooldown for {retry_after}s.")
+
+    def _increment_daily_calls(self):
+        with self._lock:
+            self.daily_calls += 1
+
+    def _is_budget_exhausted(self) -> bool:
+        with self._lock:
+            return self.daily_calls >= self.daily_budget
 
     def _extract_projects(self, res: Any) -> List[Dict[str, Any]]:
         """Extract projects list from diverse provider output shapes."""
@@ -92,7 +105,8 @@ class LLMChain:
         matched_skills: Optional[List[str]] = None,
         validate: bool = True,
         providers: Optional[List[str]] = None,
-        jd_keywords: Optional[List[str]] = None
+        jd_keywords: Optional[List[str]] = None,
+        total_timeout: float = 40.0
     ) -> Dict[str, Any]:
         """
         Execute request through sequential fallback chain with strict validation and retry.
@@ -102,12 +116,13 @@ class LLMChain:
         self._reset_budget_if_new_day()
 
         # Check daily budget limit
-        if self.daily_calls >= self.daily_budget:
+        if self._is_budget_exhausted():
             logger.warning(f"Daily LLM budget exhausted ({self.daily_calls}/{self.daily_budget}). Using template mode.")
             logger.info("Project generation completed using provider: template, retries: 0")
             return self._adapters["template"].generate_json(prompt, schema_class)
 
         active_providers = [p.strip().lower() for p in providers] if providers is not None else list(self.provider_names)
+        deadline = time.monotonic() + max(5.0, total_timeout)
 
         retries_used = 0
         best_candidate_projects: Optional[List[Dict[str, Any]]] = None
@@ -115,12 +130,16 @@ class LLMChain:
         last_problems: List[str] = []
 
         for name in active_providers:
+            remaining_budget = deadline - time.monotonic()
+            if remaining_budget < 2.0:
+                logger.warning("LLMChain total time budget reached; falling back cleanly.")
+                break
             if name in ("template", "offline"):
                 continue
             if name not in self._adapters:
                 continue
             if self.is_in_cooldown(name):
-                remaining = int(self.cooldowns[name] - time.time())
+                remaining = int(self.cooldowns.get(name, 0) - time.time())
                 logger.info(f"Skipping '{name}' (in cooldown for {remaining}s remaining).")
                 continue
 
@@ -130,12 +149,13 @@ class LLMChain:
 
             # Format prompt: attach previous problem feedback if available
             current_prompt = self._format_problem_prompt(prompt, last_problems) if last_problems else prompt
+            call_timeout = min(timeout, remaining_budget)
 
             # Attempt 1: Standard generation
             try:
                 logger.info(f"Attempting LLM generation with provider: '{name}'...")
-                res = adapter.generate_json(current_prompt, schema_class, max_tokens=max_tokens, timeout=timeout)
-                self.daily_calls += 1
+                res = adapter.generate_json(current_prompt, schema_class, max_tokens=max_tokens, timeout=call_timeout)
+                self._increment_daily_calls()
                 projects = self._extract_projects(res)
 
                 # Track potential 4-key candidates
@@ -165,14 +185,20 @@ class LLMChain:
                 provider_failed = True
                 last_problems = [f"API Error: {str(e)[:120]}"]
 
-            # Attempt 2: Single retry with error feedback if validation problems exist
-            if not provider_failed and problems and not self.is_in_cooldown(name):
+            # Attempt 2: Single retry with error feedback if validation problems exist and time remains
+            remaining_for_retry = deadline - time.monotonic()
+            if not provider_failed and problems and not self.is_in_cooldown(name) and remaining_for_retry >= 2.0:
                 retries_used += 1
                 retry_prompt = self._format_problem_prompt(prompt, problems)
                 try:
                     logger.info(f"Retrying provider '{name}' with error feedback (retry #{retries_used})...")
-                    res = adapter.generate_json(retry_prompt, schema_class, max_tokens=max_tokens, timeout=timeout)
-                    self.daily_calls += 1
+                    res = adapter.generate_json(
+                        retry_prompt,
+                        schema_class,
+                        max_tokens=max_tokens,
+                        timeout=min(timeout, remaining_for_retry),
+                    )
+                    self._increment_daily_calls()
                     projects = self._extract_projects(res)
 
                     four_keys = [p for p in projects if isinstance(p, dict) and check_candidate_four_keys(p)]

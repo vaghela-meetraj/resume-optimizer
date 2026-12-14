@@ -67,25 +67,35 @@ class NLPProcessor:
                 self.nlp = None
                 self.matcher = None
 
-        self.alias_to_canonical = self._load_alias_to_canonical()
-        self.tech_skills_patterns = self._load_tech_patterns()
+        self.alias_to_canonical = {}
+        self.skill_categories = {}
+        self.skill_aliases = {}
+        skills_data = self._load_skills_data()
 
-        # Populate PhraseMatcher if available
-        if self.nlp and self.matcher:
-            skills_path = os.path.join(os.path.dirname(__file__), "..", "..", "data", "skills.json")
-            if not os.path.exists(skills_path):
-                skills_path = os.path.join("data", "skills.json")
-            if os.path.exists(skills_path):
-                try:
-                    with open(skills_path, "r", encoding="utf-8") as f:
-                        skills_data = json.load(f)
-                    for item in skills_data:
-                        canonical = item.get("canonical")
-                        patterns = [self.nlp.make_doc(a) for a in item.get("aliases", []) if len(a) > 1]
-                        if patterns:
-                            self.matcher.add(canonical, patterns)
-                except Exception:
-                    pass
+        if skills_data:
+            self.alias_to_canonical = self._build_alias_to_canonical(skills_data)
+            self.skill_categories = self._build_skill_categories(skills_data)
+            self.skill_aliases = self._build_skill_aliases(skills_data)
+            self.tech_skills_patterns = self._build_tech_patterns(skills_data)
+        else:
+            self.tech_skills_patterns = self._load_tech_patterns()
+
+        self._compiled_patterns = {
+            cat: re.compile(pat) for cat, pat in self.tech_skills_patterns.items()
+        }
+
+        # Populate PhraseMatcher only with unambiguous multi-char aliases
+        if self.nlp is not None and self.matcher is not None and skills_data:
+            try:
+                for item in skills_data:
+                    if item.get("ambiguous", False):
+                        continue
+                    canonical = item.get("canonical")
+                    patterns = [self.nlp.make_doc(a) for a in item.get("aliases", []) if len(a) > 1]
+                    if canonical and patterns:
+                        self.matcher.add(canonical, patterns)
+            except Exception as e:
+                logger.warning(f"Failed populating PhraseMatcher: {e}")
 
         self.NOISE_TERMS = {
             'experience', 'exposure', 'familiarity', 'hands', 'nice', 'preferred',
@@ -106,69 +116,105 @@ class NLPProcessor:
         elapsed_ms = (time.perf_counter() - t0) * 1000
         logger.info(f"NLP engine initialized in {elapsed_ms:.2f}ms (lightweight, zero model downloads).")
 
-    def _load_alias_to_canonical(self):
-        alias_map = {}
+    @staticmethod
+    def _load_skills_data():
         skills_path = os.path.join(os.path.dirname(__file__), "..", "..", "data", "skills.json")
         if not os.path.exists(skills_path):
             skills_path = os.path.join("data", "skills.json")
         if os.path.exists(skills_path):
             try:
                 with open(skills_path, "r", encoding="utf-8") as f:
-                    skills_data = json.load(f)
-                for item in skills_data:
-                    canon = item.get("canonical", "").strip()
-                    if canon:
-                        alias_map[canon.lower()] = canon
-                        for alias in item.get("aliases", []):
-                            alias_map[alias.lower().strip()] = canon
-            except Exception as e:
-                logger.warning(f"Failed loading alias mapping: {e}")
-        return alias_map
-
-    def _load_tech_patterns(self=None):
-        skills_path = os.path.join(os.path.dirname(__file__), "..", "..", "data", "skills.json")
-        if not os.path.exists(skills_path):
-            skills_path = os.path.join("data", "skills.json")
-
-        if os.path.exists(skills_path):
-            try:
-                with open(skills_path, "r", encoding="utf-8") as f:
-                    skills_data = json.load(f)
-
-                cat_map = {
-                    "language": "languages",
-                    "framework": "frameworks",
-                    "library": "libraries",
-                    "database": "databases",
-                    "cloud": "cloud",
-                    "tool": "tools",
-                    "concept": "concepts"
-                }
-
-                categorized = {v: [] for v in cat_map.values()}
-                for item in skills_data:
-                    cat_key = cat_map.get(item.get("category"), "concepts")
-                    is_ambig = item.get("ambiguous", False)
-                    for alias in item.get("aliases", []):
-                        clean_alias = alias.strip()
-                        escaped = re.escape(clean_alias)
-                        if is_ambig and len(clean_alias) <= 5:
-                            token = clean_alias if not clean_alias.islower() else clean_alias.capitalize()
-                            categorized[cat_key].append(f'(?-i:{token})')
-                        else:
-                            categorized[cat_key].append(f'(?i:{escaped})')
-
-                patterns = {}
-                for cat, aliases in categorized.items():
-                    if aliases:
-                        aliases.sort(key=lambda x: len(re.sub(r'\(\?[-a-z]+:', '', x).rstrip(')')), reverse=True)
-                        # Negative lookaround that handles sentence-ending punctuation (e.g. "Docker.", "Redis.")
-                        patterns[cat] = r'(?<![a-zA-Z0-9+#&])(' + '|'.join(aliases) + r')(?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))'
-                return patterns
+                    return json.load(f)
             except Exception as e:
                 logger.warning(f"Failed loading skills.json: {e}")
+        return []
 
-        # Fallback patterns with lookarounds
+    @staticmethod
+    def _build_alias_to_canonical(skills_data):
+        alias_map = {}
+        for item in skills_data:
+            canon = item.get("canonical", "").strip()
+            if canon:
+                alias_map[canon.lower()] = canon
+                for alias in item.get("aliases", []):
+                    alias_map[alias.lower().strip()] = canon
+        return alias_map
+
+    @staticmethod
+    def _build_skill_categories(skills_data):
+        cat_map = {
+            "language": "languages",
+            "framework": "frameworks",
+            "library": "libraries",
+            "database": "databases",
+            "cloud": "cloud",
+            "tool": "tools",
+            "concept": "concepts",
+        }
+        categories = {v: [] for v in cat_map.values()}
+        for item in skills_data:
+            canon = item.get("canonical", "").strip()
+            if canon:
+                cat_key = cat_map.get(item.get("category"), "concepts")
+                categories[cat_key].append(canon)
+        return categories
+
+    @staticmethod
+    def _build_skill_aliases(skills_data):
+        aliases_map = {}
+        for item in skills_data:
+            canon = item.get("canonical", "").strip()
+            if canon:
+                all_terms = {canon.lower()}
+                all_terms.update(a.strip().lower() for a in item.get("aliases", []) if a and a.strip())
+                aliases_map[canon.lower()] = sorted(all_terms, key=len, reverse=True)
+        return aliases_map
+
+    def _load_alias_to_canonical(self):
+        return self._build_alias_to_canonical(self._load_skills_data())
+
+    @classmethod
+    def _build_tech_patterns(cls, skills_data):
+        if skills_data:
+            cat_map = {
+                "language": "languages",
+                "framework": "frameworks",
+                "library": "libraries",
+                "database": "databases",
+                "cloud": "cloud",
+                "tool": "tools",
+                "concept": "concepts"
+            }
+
+            categorized = {v: [] for v in cat_map.values()}
+            for item in skills_data:
+                cat_key = cat_map.get(item.get("category"), "concepts")
+                is_ambig = item.get("ambiguous", False)
+                for alias in item.get("aliases", []):
+                    clean_alias = alias.strip()
+                    escaped = re.escape(clean_alias)
+                    # Require exact casing on single plain-word ambiguous aliases (e.g. Go, Swift, Spring, Express, Oracle, Lambda)
+                    if is_ambig and clean_alias.isalpha() and clean_alias not in {"golang", "expressjs"}:
+                        token = clean_alias if not clean_alias.islower() else clean_alias.capitalize()
+                        categorized[cat_key].append(f'(?-i:{token})')
+                    else:
+                        categorized[cat_key].append(f'(?i:{escaped})')
+
+            patterns = {}
+            for cat, aliases in categorized.items():
+                if aliases:
+                    aliases.sort(key=lambda x: len(re.sub(r'\(\?[-a-z]+:', '', x).rstrip(')')), reverse=True)
+                    # Negative lookaround that handles sentence-ending punctuation (e.g. "Docker.", "Redis.")
+                    patterns[cat] = r'(?<![a-zA-Z0-9+#&])(' + '|'.join(aliases) + r')(?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))'
+            return patterns
+        return cls._default_fallback_patterns()
+
+    def _load_tech_patterns(self=None):
+        skills_data = NLPProcessor._load_skills_data()
+        return NLPProcessor._build_tech_patterns(skills_data)
+
+    @staticmethod
+    def _default_fallback_patterns():
         return {
             'languages': r'(?<![a-zA-Z0-9+#&])((?i:JavaScript)|(?i:TypeScript)|(?i:Python)|(?i:Java)|(?i:C\+\+)|(?i:C#)|(?i:Ruby)|(?i:Rust)|(?i:Swift)|(?i:Kotlin)|(?i:PHP)|(?i:Scala)|(?i:MATLAB)|(?i:SQL)|(?i:HTML)|(?i:CSS)|(?i:Bash)|(?i:Shell)|(?i:Perl)|(?i:Dart)|(?-i:Go)|(?-i:R)|(?-i:C))(?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))',
             'frameworks': r'(?<![a-zA-Z0-9+#&])((?i:React Native)|(?i:Spring Boot)|(?i:React\.js)|(?i:Angular)|(?i:FastAPI)|(?i:Express)|(?i:Next\.?js)|(?i:Laravel)|(?i:ASP\.NET)|(?i:Flutter)|(?i:SwiftUI)|(?i:Svelte)|(?i:Django)|(?i:Flask)|(?i:React)|(?i:Rails)|(?i:Nuxt)|(?i:Vue)|(?i:Node\.?js)|(?i:Gatsby)|(?i:Remix)|(?-i:Spring))(?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))',
@@ -180,22 +226,27 @@ class NLPProcessor:
         }
 
     def extract_skills_nlp(self, text: str) -> set:
+        if not text:
+            return set()
+        bounded_text = text[:50_000]
         canonical_skills = set()
         alias_map = getattr(self, "alias_to_canonical", {})
+        compiled = getattr(self, "_compiled_patterns", None)
 
         # Step 1: Pre-compiled lookaround regex patterns (sub-millisecond)
-        for category, pattern in self.tech_skills_patterns.items():
-            matches = re.findall(pattern, text)
+        patterns_iter = compiled.items() if compiled else self.tech_skills_patterns.items()
+        for category, pattern in patterns_iter:
+            matches = pattern.findall(bounded_text) if hasattr(pattern, "findall") else re.findall(pattern, bounded_text)
             for m in matches:
                 clean_m = m.strip()
                 if (len(clean_m) > 1 or clean_m in self.SINGLE_CHAR_LANGUAGES) and clean_m.lower() not in self.NOISE_TERMS:
                     canon = alias_map.get(clean_m.lower(), clean_m)
                     canonical_skills.add(canon)
 
-        # Step 2: PhraseMatcher extraction (if spaCy is available)
-        if self.nlp and self.matcher:
+        # Step 2: PhraseMatcher extraction for unambiguous multi-char skills
+        if self.nlp is not None and self.matcher is not None and len(self.matcher) > 0:
             try:
-                doc = self.nlp(text[:50_000])
+                doc = self.nlp(bounded_text)
                 matches = self.matcher(doc)
                 for match_id, start, end in matches:
                     matched_canonical = self.nlp.vocab.strings[match_id]
@@ -208,10 +259,14 @@ class NLPProcessor:
         return {s for s in canonical_skills if (len(s) > 1 or s in self.SINGLE_CHAR_LANGUAGES) and s.lower() not in self.NOISE_TERMS}
 
     def calculate_semantic_similarity(self, resume_text: str, jd_text: str) -> float:
+        if not resume_text or not jd_text:
+            return 0.0
         try:
             vectorizer = TfidfVectorizer(max_features=1000, ngram_range=(1, 3), stop_words='english', lowercase=True)
-            vectors = vectorizer.fit_transform([resume_text, jd_text])
+            vectors = vectorizer.fit_transform([resume_text[:50_000], jd_text[:50_000]])
             return float(cosine_similarity(vectors[0:1], vectors[1:2])[0][0] * 100)
+        except ValueError:
+            return 0.0
         except Exception as e:
             logger.warning(f"Similarity calculation failed: {e}")
             return 0.0

@@ -163,3 +163,31 @@ def test_caching_by_sha256_missing_skills():
     assert cached is not None
     assert cached["projects"][0]["name"] == "Cached Project"
 
+
+def test_chain_stops_before_exceeding_total_timeout(monkeypatch):
+    """When total_timeout deadline is exhausted, chain falls back cleanly without starting extra providers."""
+    chain = LLMChain(providers=["groq", "openrouter", "gemini"])
+
+    class SlowFailingClient(LLMClient):
+        def __init__(self, name):
+            self.name = name
+            self.call_count = 0
+
+        def generate_json(self, prompt: str, schema_class: type = ProjectIdeas, max_tokens: int = 1500, timeout: float = 15.0):
+            self.call_count += 1
+            raise LLMError(f"{self.name} timed out")
+
+    chain._adapters["groq"] = SlowFailingClient("groq")
+    chain._adapters["openrouter"] = SlowFailingClient("openrouter")
+    chain._adapters["gemini"] = SlowFailingClient("gemini")
+
+    # Simulate elapsed time past deadline after first call
+    ticks = iter([0.0, 0.5, 45.0])
+    monkeypatch.setattr(time, "monotonic", lambda: next(ticks, 45.0))
+
+    res = chain.execute("Build projects", total_timeout=10.0)
+    assert res["provider"] == "template"
+    assert chain._adapters["groq"].call_count == 1
+    assert chain._adapters["openrouter"].call_count == 0
+    assert chain._adapters["gemini"].call_count == 0
+

@@ -1,6 +1,5 @@
 import logging
 import uuid
-from pathlib import Path
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -21,12 +20,7 @@ def _parse_allowed_origins(raw_origins: str, is_production: bool) -> list[str]:
 
 
 def create_app():
-    project_root = Path(__file__).resolve().parent.parent
-    app = Flask(
-        __name__,
-        template_folder=str(project_root / "templates"),
-        static_folder=str(project_root / "static"),
-    )
+    app = Flask(__name__)
 
     app.config.update(load_config())
     app.json.sort_keys = False
@@ -43,8 +37,8 @@ def create_app():
     logger = logging.getLogger("app")
     logger.setLevel(log_level)
 
-    if app.config.get("IS_PRODUCTION") and app.config.get("SECRET_KEY") == "dev-secret-key-change-in-prod":
-        logger.warning("SECRET_KEY is using the development fallback; set a strong SECRET_KEY in production.")
+    if app.config.get("IS_PRODUCTION") and not app.config.get("SECRET_KEY_CONFIGURED"):
+        logger.warning("SECRET_KEY is not set; using an ephemeral random key for this process.")
 
     allowed_origins = _parse_allowed_origins(
         app.config.get("FRONTEND_ORIGIN", ""),

@@ -4,7 +4,7 @@ import logging
 import time
 import uuid
 
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, request
 
 from .extensions import cache, limiter
 from .llm.cache import clear_project_cache, compute_llm_cache_key, get_cached_projects, set_cached_projects
@@ -26,7 +26,7 @@ bp = Blueprint("main", __name__)
 
 @bp.route('/')
 def home():
-    return render_template('index.html')
+    return jsonify({"service": "resume-optimizer-api", "status": "ok"})
 
 
 @bp.route('/analyze', methods=['POST'])
@@ -103,7 +103,7 @@ def analyze():
             resume_skills,
             jd_skills,
             job_desc,
-            skill_categories=getattr(nlp_processor, "tech_skills_patterns", None)
+            skill_categories=getattr(nlp_processor, "skill_categories", None)
         )
         base_score = score_result["score"]
         semantic_boost = min(text_similarity * 0.05, 5)
@@ -166,8 +166,8 @@ def analyze():
                 projects = generate_fallback_response(missing_skills_list, matched_skills_list)
                 provider_used = "offline_library"
 
-            # Store generated projects in cache for 7 days
-            if projects:
+            # Only cache genuine LLM-generated projects for 7 days (never cache temporary offline fallbacks)
+            if projects and provider_used not in ("offline_library", "template", "library"):
                 set_cached_projects(cache, cache_key, {"projects": projects, "provider": provider_used})
 
         projects = validate_and_fix_projects(projects, missing_skills_list, matched_skills_list)

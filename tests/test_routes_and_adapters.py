@@ -83,3 +83,58 @@ def test_analyze_respects_llm_providers_and_ai_used_flag(monkeypatch):
     assert "providers" not in captured["kwargs"]
     assert body["ProviderUsed"] == "offline_library"
     assert body["AIUsed"] is False
+
+
+def test_offline_fallback_not_cached_for_7_days(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDERS", "groq")
+    app = create_app()
+
+    class OfflineThenLiveChain:
+        provider_names = ["groq"]
+
+        def __init__(self):
+            self.mode = "offline"
+            self.calls = 0
+
+        def execute(self, prompt, **kwargs):
+            self.calls += 1
+            if self.mode == "offline":
+                return {"provider": "template", "data": {}}
+            return {
+                "provider": "groq",
+                "data": {
+                    "ProjectIdeas": [
+                        {
+                            "ProjectTitle": "Live AI Service Monitor",
+                            "Description": "Monitors Docker containers and Redis cache health.",
+                            "KeySkills": ["Docker", "Redis", "Python"],
+                        },
+                        {
+                            "ProjectTitle": "Event Queue Inspector",
+                            "Description": "Tracks FastAPI and Kubernetes job status.",
+                            "KeySkills": ["Kubernetes", "FastAPI", "Python"],
+                        },
+                    ]
+                },
+            }
+
+    stub = OfflineThenLiveChain()
+    app.extensions["llm_chain"] = stub
+    client = app.test_client()
+
+    payload = {
+        "resume_text": "Python FastAPI Git developer with 3 years backend experience.",
+        "job_desc": "Senior Backend Engineer with Python, FastAPI, Docker, Kubernetes, and Redis.",
+    }
+
+    r1 = client.post("/analyze", data=payload)
+    assert r1.status_code == 200
+    assert r1.get_json()["ProviderUsed"] == "offline_library"
+
+    # When provider recovers, it should NOT be stuck on a 7-day cached offline fallback
+    stub.mode = "live"
+    r2 = client.post("/analyze", data=payload)
+    assert r2.status_code == 200
+    assert stub.calls == 2
+    assert r2.get_json()["ProviderUsed"] == "groq"
+    assert r2.get_json()["AIUsed"] is True

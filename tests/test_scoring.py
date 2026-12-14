@@ -114,3 +114,39 @@ def test_perfect_match_reaches_100_percent():
     result = calculate_weighted_score(resume_skills, jd_skills, jd)
     assert result["score"] == 100
 
+
+def test_boundary_safe_section_classification_java_vs_javascript():
+    jd = """
+    Requirements:
+    JavaScript
+
+    Nice to have:
+    Java
+    """
+    result = calculate_weighted_score({"JavaScript"}, {"JavaScript", "Java"}, jd)
+    assert result["required"] == {"matched": 1, "total": 1}
+    assert result["preferred"] == {"matched": 0, "total": 1}
+    assert result["score"] == 67
+
+
+def test_symbol_skill_repetitions_and_category_breakdown():
+    from app.services.nlp import NLPProcessor
+
+    nlp = NLPProcessor()
+    jd = """
+    Requirements:
+    Strong C++ systems programming. Write modern C++ daily. Experience with C# and Node.js.
+    """
+    result = calculate_weighted_score(
+        {"C++"},
+        {"C++", "C#", "Node.js"},
+        jd,
+        skill_categories=nlp.skill_categories,
+    )
+    # C++ (1.25) + C# (1.0) + Node.js (1.0) = 3.25 total; C++ matched = 1.25
+    assert result["weighted_total"] == 3.25
+    assert result["weighted_matched"] == 1.25
+    assert result["categories"]["languages"]["matched"] == ["C++"]
+    assert result["categories"]["languages"]["missing"] == ["C#"]
+    assert result["categories"]["frameworks"]["missing"] == ["Node.js"]
+

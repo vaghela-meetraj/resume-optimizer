@@ -159,6 +159,7 @@ def test_security_headers_present(client):
     """Verify standard security headers and X-Request-ID are returned."""
     response = client.get("/")
     assert response.status_code == 200
+    assert response.get_json() == {"service": "resume-optimizer-api", "status": "ok"}
     assert response.headers.get("X-Content-Type-Options") == "nosniff"
     assert response.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
     assert response.headers.get("X-Frame-Options") == "DENY"

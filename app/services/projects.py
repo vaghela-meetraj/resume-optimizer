@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import re
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.llm.base import ProjectIdea, ProjectIdeas
@@ -108,11 +109,14 @@ class CuratedProjectLibrary:
     """In-memory library of human-reviewed, production-ready portfolio projects."""
 
     _instance = None
+    _lock = threading.Lock()
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialize()
+            with cls._lock:
+                if cls._instance is None:
+                    cls._instance = super().__new__(cls)
+                    cls._instance._initialize()
         return cls._instance
 
     def _initialize(self):

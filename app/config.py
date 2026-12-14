@@ -1,10 +1,19 @@
 import os
+import secrets
 from dotenv import load_dotenv
 
 
 def load_config():
     """Load configuration from environment variables with safe defaults."""
     load_dotenv()
+    is_production = (
+        os.getenv("RENDER", "").lower() == "true"
+        or os.getenv("FLASK_ENV", "").lower() == "production"
+    )
+    secret_key = os.getenv("SECRET_KEY", "").strip()
+    secret_key_missing = not secret_key
+    if not secret_key:
+        secret_key = secrets.token_hex(32)
 
     return {
         "MAX_CONTENT_LENGTH": int(os.getenv("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)),  # 5MB strict limit
@@ -20,9 +29,10 @@ def load_config():
         "LLM_MAX_TOKENS": int(os.getenv("LLM_MAX_TOKENS", 4000)),
         "LLM_TIMEOUT": float(os.getenv("LLM_TIMEOUT", 15.0)),
         "LOG_LEVEL": os.getenv("LOG_LEVEL", "INFO").upper().strip(),
-        "SECRET_KEY": os.getenv("SECRET_KEY", "dev-secret-key-change-in-prod"),
+        "SECRET_KEY": secret_key,
+        "SECRET_KEY_CONFIGURED": not secret_key_missing,
         "FRONTEND_ORIGIN": os.getenv("FRONTEND_ORIGIN", "").strip(),
         "APP_URL": os.getenv("APP_URL", "").strip(),
         "CACHE_ADMIN_TOKEN": os.getenv("CACHE_ADMIN_TOKEN", "").strip(),
-        "IS_PRODUCTION": os.getenv("RENDER", "").lower() == "true" or os.getenv("FLASK_ENV", "").lower() == "production",
+        "IS_PRODUCTION": is_production,
     }

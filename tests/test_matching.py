@@ -76,3 +76,19 @@ def test_solid_adjective_does_not_extract_solid_principles():
     extracted_concept = nlp.extract_skills_nlp(concept_text)
     assert "SOLID" in extracted_concept
 
+
+def test_lowercase_ambiguous_words_not_extracted():
+    """Lowercase prose like spring, express, oracle, lambda must not trigger tech skills."""
+    nlp = NLPProcessor()
+    prose = "We want to spring forward, express interest, and read an oracle or lambda note."
+    assert nlp.extract_skills_nlp(prose) == set()
+
+    tech_text = "Experience with Spring, Express.js, Oracle DB, and AWS Lambda."
+    extracted = nlp.extract_skills_nlp(tech_text)
+    assert {"Spring", "Express", "Oracle", "Lambda"}.issubset(extracted)
+
+
+def test_stopwords_only_similarity_returns_zero():
+    nlp = NLPProcessor()
+    assert nlp.calculate_semantic_similarity("the and or", "with for in") == 0.0
+

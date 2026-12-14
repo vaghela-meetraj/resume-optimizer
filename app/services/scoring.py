@@ -1,5 +1,5 @@
 import re
-from .skills import normalize_skill
+from .skills import SKILLS_MAP, normalize_skill
 
 
 REQUIRED_PATTERNS = [
@@ -53,6 +53,36 @@ def split_jd_sections(jd_text: str) -> dict:
 
 
 SQL_DATABASES = {'mysql', 'postgresql', 'postgres', 'sqlite', 'sqlserver', 'mariadb', 'oracle'}
+_SINGLE_CHAR_CASE_SENSITIVE = {'C', 'R'}
+
+
+def _skill_search_terms(orig_skill: str, norm_skill: str) -> list:
+    """Collect unique lowercase terms/aliases for boundary-safe skill search."""
+    terms = {orig_skill.strip().lower(), norm_skill.strip().lower()}
+    for alias, canon in SKILLS_MAP.items():
+        if canon == norm_skill and alias:
+            terms.add(alias)
+    terms.discard("")
+    return sorted(terms, key=len, reverse=True)
+
+
+def _find_skill_matches(text: str, orig_skill: str, norm_skill: str) -> list:
+    """Find boundary-accurate occurrences of a skill (supporting C++, C#, .NET, Node.js, C, R)."""
+    if not text:
+        return []
+    if orig_skill.strip() in _SINGLE_CHAR_CASE_SENSITIVE:
+        pattern = rf'(?<![a-zA-Z0-9+#&]){re.escape(orig_skill.strip())}(?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))'
+        return list(re.finditer(pattern, text))
+    terms = _skill_search_terms(orig_skill, norm_skill)
+    if not terms:
+        return []
+    joined = "|".join(re.escape(t) for t in terms)
+    pattern = rf'(?<![a-zA-Z0-9+#&])({joined})(?![a-zA-Z0-9+#&]|(?:\.[a-zA-Z]))'
+    return list(re.finditer(pattern, text, re.IGNORECASE))
+
+
+def _text_contains_skill(text: str, orig_skill: str, norm_skill: str) -> bool:
+    return bool(_find_skill_matches(text, orig_skill, norm_skill))
 
 
 def calculate_weighted_score(
@@ -81,26 +111,25 @@ def calculate_weighted_score(
         }
 
     sections = split_jd_sections(jd_text)
-    req_text = sections["required_text"].lower()
-    pref_text = sections["preferred_text"].lower()
-    full_jd_lower = jd_text.lower()
-    
+    req_text = sections["required_text"]
+    pref_text = sections["preferred_text"]
+
     norm_resume = {normalize_skill(s): s for s in resume_skills}
     norm_jd = {normalize_skill(s): s for s in jd_skills}
-    
+
     weighted_total = 0.0
     weighted_matched = 0.0
-    
+
     req_total, req_matched = 0, 0
     pref_total, pref_matched = 0, 0
-    
+
     for norm_skill, orig_skill in norm_jd.items():
-        # Determine base weight
+        # Determine base weight using boundary-safe skill matching
         if sections["has_sections"]:
-            if norm_skill in req_text or orig_skill.lower() in req_text:
+            if _text_contains_skill(req_text, orig_skill, norm_skill):
                 base_weight = 1.0
                 is_req = True
-            elif norm_skill in pref_text or orig_skill.lower() in pref_text:
+            elif _text_contains_skill(pref_text, orig_skill, norm_skill):
                 base_weight = 0.5
                 is_req = False
             else:
@@ -109,9 +138,9 @@ def calculate_weighted_score(
         else:
             base_weight = 0.75
             is_req = None
-            
-        # Repetition boost: count occurrences in JD
-        occurrences = len(re.findall(rf'\b{re.escape(norm_skill)}\b', full_jd_lower))
+
+        # Repetition boost: count boundary-safe occurrences in JD
+        occurrences = len(_find_skill_matches(jd_text, orig_skill, norm_skill))
         repetition_bonus = min(max(0, (occurrences - 1) * 0.25), 0.5)
         skill_weight = min(base_weight + repetition_bonus, 1.5)
         
@@ -154,15 +183,18 @@ def calculate_weighted_score(
     categories_breakdown = {}
     if skill_categories:
         for cat_name, cat_skills in skill_categories.items():
+            if not isinstance(cat_skills, (list, tuple, set)):
+                continue
             cat_matched = []
             cat_missing = []
             for s in cat_skills:
                 norm_s = normalize_skill(s)
                 if norm_s in norm_jd:
+                    display_name = norm_jd[norm_s]
                     if norm_s in norm_resume:
-                        cat_matched.append(orig_skill if norm_s == norm_skill else s)
+                        cat_matched.append(display_name)
                     else:
-                        cat_missing.append(orig_skill if norm_s == norm_skill else s)
+                        cat_missing.append(display_name)
             total_cat = len(cat_matched) + len(cat_missing)
             if total_cat > 0:
                 categories_breakdown[cat_name] = {
@@ -195,9 +227,8 @@ def extract_jd_priority_keywords(jd_skills: set, jd_text: str, top_k: int = 10) 
         return []
 
     sections = split_jd_sections(jd_text)
-    req_text = sections["required_text"].lower()
-    pref_text = sections["preferred_text"].lower()
-    full_jd_lower = jd_text.lower()
+    req_text = sections["required_text"]
+    pref_text = sections["preferred_text"]
 
     scored = []
     for skill in jd_skills:
@@ -206,11 +237,11 @@ def extract_jd_priority_keywords(jd_skills: set, jd_text: str, top_k: int = 10) 
             continue
         norm = normalize_skill(skill_str)
 
-        # Base weight from section placement
+        # Base weight from boundary-safe section placement
         if sections["has_sections"]:
-            if norm in req_text or skill_str.lower() in req_text:
+            if _text_contains_skill(req_text, skill_str, norm):
                 base_weight = 1.0
-            elif norm in pref_text or skill_str.lower() in pref_text:
+            elif _text_contains_skill(pref_text, skill_str, norm):
                 base_weight = 0.5
             else:
                 base_weight = 0.8
@@ -218,7 +249,7 @@ def extract_jd_priority_keywords(jd_skills: set, jd_text: str, top_k: int = 10) 
             base_weight = 0.75
 
         # Repetitions boost
-        matches = list(re.finditer(rf'\b{re.escape(norm)}\b', full_jd_lower))
+        matches = _find_skill_matches(jd_text, skill_str, norm)
         occurrences = len(matches)
         rep_bonus = min(max(0, (occurrences - 1) * 0.25), 0.5)
         total_weight = min(base_weight + rep_bonus, 1.5)
