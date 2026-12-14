@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 import time
@@ -31,7 +32,7 @@ def home():
 @bp.route('/analyze', methods=['POST'])
 @limiter.limit("10 per minute")
 def analyze():
-    request_id = str(uuid.uuid4())
+    request_id = getattr(request, "request_id", None) or str(uuid.uuid4())
     request.request_id = request_id
     start_time = time.time()
     nlp_processor = current_app.extensions["nlp_processor"]
@@ -143,7 +144,8 @@ def analyze():
                         missing_skills=missing_skills_list,
                         matched_skills=matched_skills_list,
                         jd_keywords=jd_priority_keywords,
-                        providers=["groq", "openrouter", "gemini"]
+                        max_tokens=current_app.config.get("LLM_MAX_TOKENS", 4000),
+                        timeout=current_app.config.get("LLM_TIMEOUT", 15.0),
                     )
                     provider_used = chain_res.get("provider", "template")
 
@@ -188,7 +190,7 @@ def analyze():
             "Roadmap": roadmap,
             "ProcessingTime": round(time.time() - start_time, 2),
             "NLPEnhanced": True,
-            "AIUsed": provider_used not in ("template", "library", "cache"),
+            "AIUsed": provider_used not in ("template", "library", "offline_library", "cache"),
             "request_id": request_id
         }
 
@@ -207,24 +209,32 @@ def analyze():
             "ProcessingTime": elapsed
         }), 500
 
-@bp.route('/api/cache/clear', methods=['POST', 'GET'])
+@bp.route('/api/cache/clear', methods=['POST'])
 def clear_cache_endpoint():
-    cache_inst = current_app.extensions.get("cache")
-    success = clear_project_cache(cache_inst)
+    req_id = getattr(request, "request_id", None) or str(uuid.uuid4())
+    admin_token = current_app.config.get("CACHE_ADMIN_TOKEN", "")
+    provided_token = (request.headers.get("X-Admin-Token") or "").strip()
+
+    if not admin_token or not hmac.compare_digest(provided_token, admin_token):
+        return jsonify({"error": "Forbidden.", "request_id": req_id}), 403
+
+    clear_project_cache(cache)
     return jsonify({
         "status": "success",
-        "message": "Project cache has been emptied."
+        "message": "Project cache has been emptied.",
+        "request_id": req_id,
     })
 
 
 @bp.route('/health', methods=['GET'])
 def health_check():
     llm_chain = current_app.extensions.get("llm_chain")
-    providers = [p["name"] for p in getattr(llm_chain, "providers", [])] if llm_chain else []
+    providers = list(getattr(llm_chain, "provider_names", [])) if llm_chain else []
     return jsonify({
         "status": "healthy",
         "nlp_loaded": current_app.extensions.get("nlp_processor") is not None,
         "llm_providers": providers,
         "groq_configured": bool(current_app.config.get("GROQ_API_KEY")),
+        "openrouter_configured": bool(current_app.config.get("OPENROUTER_API_KEY")),
         "gemini_configured": bool(current_app.config.get("GOOGLE_API_KEY")),
     })

@@ -22,5 +22,7 @@ def load_config():
         "LOG_LEVEL": os.getenv("LOG_LEVEL", "INFO").upper().strip(),
         "SECRET_KEY": os.getenv("SECRET_KEY", "dev-secret-key-change-in-prod"),
         "FRONTEND_ORIGIN": os.getenv("FRONTEND_ORIGIN", "").strip(),
+        "APP_URL": os.getenv("APP_URL", "").strip(),
+        "CACHE_ADMIN_TOKEN": os.getenv("CACHE_ADMIN_TOKEN", "").strip(),
         "IS_PRODUCTION": os.getenv("RENDER", "").lower() == "true" or os.getenv("FLASK_ENV", "").lower() == "production",
     }

@@ -98,7 +98,10 @@ class GeminiAdapter(LLMClient):
         timeout = timeout or float(os.getenv("LLM_TIMEOUT", 15.0))
         max_tokens = max_tokens or int(os.getenv("LLM_MAX_TOKENS", 8192))
 
-        client = genai.Client(api_key=self.api_key)
+        client = genai.Client(
+            api_key=self.api_key,
+            http_options=types.HttpOptions(timeout=max(1000, int(timeout * 1000))),
+        )
         t0 = time.perf_counter()
         try:
             config = types.GenerateContentConfig(
@@ -158,13 +161,19 @@ class OpenRouterAdapter(LLMClient):
         timeout = timeout or float(os.getenv("LLM_TIMEOUT", 15.0))
         max_tokens = max_tokens or int(os.getenv("LLM_MAX_TOKENS", 4000))
 
+        referer = (
+            os.getenv("APP_URL")
+            or os.getenv("FRONTEND_ORIGIN")
+            or "http://localhost:8008"
+        ).split(",")[0].strip()
+
         client = OpenAI(
             base_url="https://openrouter.ai/api/v1",
             api_key=self.api_key,
             timeout=timeout,
             max_retries=0,
             default_headers={
-                "HTTP-Referer": "http://localhost:5000",
+                "HTTP-Referer": referer,
                 "X-Title": "Resume Optimizer"
             }
         )
