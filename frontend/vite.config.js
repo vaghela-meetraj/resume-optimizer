@@ -9,10 +9,20 @@ export default defineConfig({
       '/analyze': {
         target: 'http://127.0.0.1:5001',
         changeOrigin: true,
+        bypass(req) {
+          if (req.method === 'GET' && req.headers.accept?.includes('text/html')) {
+            return '/index.html';
+          }
+        },
       },
       '/health': {
         target: 'http://127.0.0.1:5001',
         changeOrigin: true,
+        bypass(req) {
+          if (req.method === 'GET' && req.headers.accept?.includes('text/html')) {
+            return '/index.html';
+          }
+        },
       },
     },
   },

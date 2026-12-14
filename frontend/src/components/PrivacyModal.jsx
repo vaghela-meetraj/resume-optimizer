@@ -45,7 +45,7 @@ export default function PrivacyModal({ open, onClose }) {
             <strong className="text-dark dark:text-white">In-Memory Processing:</strong> Uploaded PDF/DOCX resumes and pasted text are processed strictly in RAM and are never written to disk or stored in a database.
           </p>
           <p>
-            <strong className="text-dark dark:text-white">No PII Sent to AI:</strong> Your name, phone number, email address, home address, and raw resume text are never sent to external LLM providers. Only anonymous technical skill tags are used to suggest project ideas.
+            <strong className="text-dark dark:text-white">No PII Sent to AI:</strong> Your name, phone number, email address, home address, and raw resume text are never sent to external LLM providers. Only anonymous technical skill tags and a short redacted job-description snippet are used to suggest project ideas.
           </p>
           <p>
             <strong className="text-dark dark:text-white">Browser Storage:</strong> This site only saves your light/dark theme preference in <code className="text-xs px-1 py-0.5 rounded bg-gray-100 dark:bg-gray-800">localStorage</code>.
