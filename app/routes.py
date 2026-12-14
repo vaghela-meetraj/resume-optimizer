@@ -108,7 +108,7 @@ def analyze():
         )
         base_score = score_result["score"]
         semantic_boost = min(text_similarity * 0.05, 5)
-        final_match_score = min(round(base_score + semantic_boost), 100)
+        final_match_score = min(round(base_score + semantic_boost), 100) if jd_skills else 0
 
         logger.info(
             f"[{request_id}] Match: {len(matched_skills_list)}/{len(jd_skills)} | "
@@ -116,62 +116,69 @@ def analyze():
             f"Score: {final_match_score}%"
         )
 
-        # Multi-Tier Project Recommendations: Cache -> Library -> LLM Chain (Groq/Gemini/OpenRouter) -> Template
-        level = infer_role_level(job_desc)
-        cache_key = compute_llm_cache_key(missing_skills_list, level=level, prompt_version="v3")
-        cached_res = get_cached_projects(cache, cache_key)
-
-        provider_used = "template"
-        projects = []
-
-        if cached_res:
-            projects = cached_res.get("projects", [])
-            provider_used = "cache"
-            logger.info(f"[{request_id}] Projects served from 7-day cache.")
-        elif current_app.config.get("TESTING"):
-            projects = generate_fallback_response(missing_skills_list, matched_skills_list)
-            provider_used = "template"
-            logger.info(f"[{request_id}] Testing mode active: using deterministic project response.")
+        # Skip project generation completely when no JD skills are found or no missing skills remain
+        if not jd_skills or not missing_skills_list:
+            provider_used = "none"
+            projects = []
+            reason = "no recognized JD skills" if not jd_skills else "all JD skills already matched"
+            logger.info(f"[{request_id}] Skipping project generation ({reason}).")
         else:
-            # Primary: Call LLM Chain directly (Groq -> OpenRouter -> Gemini)
-            jd_priority_keywords = extract_jd_priority_keywords(jd_skills, job_desc, top_k=10)
-            prompt = build_prompt(missing_skills_list, matched_skills_list, job_desc, jd_keywords=jd_priority_keywords)
-            llm_chain = current_app.extensions.get("llm_chain")
+            # Multi-Tier Project Recommendations: Cache -> LLM Chain (Groq/OpenRouter/Gemini) -> Offline Library
+            level = infer_role_level(job_desc)
+            cache_key = compute_llm_cache_key(missing_skills_list, level=level, prompt_version="v4")
+            cached_res = get_cached_projects(cache, cache_key)
 
-            if llm_chain:
-                try:
-                    chain_res = llm_chain.execute(
-                        prompt,
-                        missing_skills=missing_skills_list,
-                        matched_skills=matched_skills_list,
-                        jd_keywords=jd_priority_keywords,
-                        max_tokens=current_app.config.get("LLM_MAX_TOKENS", 4000),
-                        timeout=current_app.config.get("LLM_TIMEOUT", 15.0),
-                    )
-                    provider_used = chain_res.get("provider", "template")
+            provider_used = "template"
+            projects = []
 
-                    if provider_used in ("template", "offline-curated"):
-                        # Remote LLMs failed; fall back to offline curated library
-                        logger.info(f"[{request_id}] LLM providers unavailable or exhausted. Falling back to offline curated library.")
+            if cached_res:
+                projects = cached_res.get("projects", [])
+                provider_used = "cache"
+                logger.info(f"[{request_id}] Projects served from 7-day cache.")
+            elif current_app.config.get("TESTING"):
+                projects = generate_fallback_response(missing_skills_list, matched_skills_list)
+                provider_used = "template"
+                logger.info(f"[{request_id}] Testing mode active: using deterministic project response.")
+            else:
+                # Primary: Call LLM Chain directly (Groq -> OpenRouter -> Gemini)
+                jd_priority_keywords = extract_jd_priority_keywords(jd_skills, job_desc, top_k=10)
+                prompt = build_prompt(missing_skills_list, matched_skills_list, job_desc, jd_keywords=jd_priority_keywords)
+                llm_chain = current_app.extensions.get("llm_chain")
+
+                if llm_chain:
+                    try:
+                        chain_res = llm_chain.execute(
+                            prompt,
+                            missing_skills=missing_skills_list,
+                            matched_skills=matched_skills_list,
+                            jd_keywords=jd_priority_keywords,
+                            max_tokens=current_app.config.get("LLM_MAX_TOKENS", 4000),
+                            timeout=current_app.config.get("LLM_TIMEOUT", 15.0),
+                        )
+                        provider_used = chain_res.get("provider", "template")
+
+                        if provider_used in ("template", "offline-curated"):
+                            # Remote LLMs failed; fall back to offline curated library
+                            logger.info(f"[{request_id}] LLM providers unavailable or exhausted. Falling back to offline curated library.")
+                            projects = generate_fallback_response(missing_skills_list, matched_skills_list)
+                            provider_used = "offline_library" if projects else "template"
+                        else:
+                            projects = chain_res["data"].get("ProjectIdeas") or chain_res["data"].get("Projects", [])
+                            logger.info(f"[{request_id}] Projects generated via LLMChain ({provider_used}).")
+                    except Exception as e:
+                        logger.warning(f"[{request_id}] LLMChain execution failed: {e}. Falling back to offline curated library.")
                         projects = generate_fallback_response(missing_skills_list, matched_skills_list)
-                        provider_used = "offline_library" if projects else "template"
-                    else:
-                        projects = chain_res["data"].get("ProjectIdeas") or chain_res["data"].get("Projects", [])
-                        logger.info(f"[{request_id}] Projects generated via LLMChain ({provider_used}).")
-                except Exception as e:
-                    logger.warning(f"[{request_id}] LLMChain execution failed: {e}. Falling back to offline curated library.")
+                        provider_used = "offline_library"
+                else:
+                    logger.info(f"[{request_id}] No LLMChain configured. Using offline curated library.")
                     projects = generate_fallback_response(missing_skills_list, matched_skills_list)
                     provider_used = "offline_library"
-            else:
-                logger.info(f"[{request_id}] No LLMChain configured. Using offline curated library.")
-                projects = generate_fallback_response(missing_skills_list, matched_skills_list)
-                provider_used = "offline_library"
 
-            # Only cache genuine LLM-generated projects for 7 days (never cache temporary offline fallbacks)
-            if projects and provider_used not in ("offline_library", "template", "library"):
-                set_cached_projects(cache, cache_key, {"projects": projects, "provider": provider_used})
+                # Only cache genuine LLM-generated projects for 7 days (never cache temporary offline fallbacks)
+                if projects and provider_used not in ("offline_library", "template", "library", "none"):
+                    set_cached_projects(cache, cache_key, {"projects": projects, "provider": provider_used})
 
-        projects = validate_and_fix_projects(projects, missing_skills_list, matched_skills_list)
+            projects = validate_and_fix_projects(projects, missing_skills_list, matched_skills_list)
 
         # Build prioritized learning roadmap with topological prerequisite ordering
         roadmap = build_learning_roadmap(missing_skills_list)
@@ -191,7 +198,7 @@ def analyze():
             "Roadmap": roadmap,
             "ProcessingTime": round(time.time() - start_time, 2),
             "NLPEnhanced": True,
-            "AIUsed": provider_used not in ("template", "library", "offline_library", "cache"),
+            "AIUsed": provider_used not in ("none", "template", "library", "offline_library", "cache"),
             "request_id": request_id
         }
 

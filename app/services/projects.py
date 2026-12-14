@@ -51,8 +51,8 @@ def build_prompt(
     - Generates 2 realistic portfolio projects combining target missing skills with candidate's matching skills.
     """
     level = infer_role_level(job_description)
-    missing_str = ", ".join(missing_skills[:15]) if missing_skills else "General Backend/Full-Stack Engineering"
-    matched_str = ", ".join(matched_skills[:15]) if matched_skills else "Standard Programming Basics"
+    missing_str = ", ".join(missing_skills[:15]) if missing_skills else "None"
+    matched_str = ", ".join(matched_skills[:15]) if matched_skills else "None"
 
     if not jd_keywords and job_description:
         try:
@@ -81,7 +81,7 @@ PROJECT SELECTION RULES (follow in this order)
 2. Name the user and the pain: "TargetUser" (e.g. "a freelance designer", "a 3-person clinic", "a college club treasurer") and "Problem" (one sentence describing what is slow, manual, costly or error-prone for them today).
 3. The two projects must come from two different domains. Choose from: personal finance, healthcare/clinic ops, e-commerce/small shop, education, logistics/delivery, HR/recruiting, social/community, developer tooling, content/media, local government/NGO.
 4. Do NOT use these words in titles: "Engine", "Platform", "High-Throughput", "Enterprise", "Scalable", "Pipeline" (unless the domain noun comes first, e.g. "Invoice Reminder Pipeline").
-5. Combine MISSING skills with MATCHING skills: Each project's required skills must feature the target missing skills to learn while building upon the candidate's existing current skills.
+5. Combine MISSING skills with MATCHING skills: Each project's "KeySkills" must copy concrete technical skills from Target Missing Skills to Learn and Candidate's Current Skills. Never invent generic engineering concepts or task descriptions.
 6. Keep the scale honest: designed for tens or hundreds of users or records, not millions. Do not claim throughput, multi-region, or auto-scaling.
 7. The demo must be something a non-technical person can understand in 30 seconds.
 8. The Description's first sentence must restate the Problem for the TargetUser.
@@ -97,7 +97,7 @@ OUTPUT SCHEMA (return a single JSON object with one key "Projects" holding an ar
 - "Problem": string with one sentence describing what is slow, manual, costly, or error-prone for them today.
 - "ProjectTitle": professional, actionable project name. Do not use "Engine", "Platform", "High-Throughput", "Enterprise", "Scalable", "Pipeline" unless domain noun comes first.
 - "Description": exactly 2-3 sentences: (1) must restate the Problem for the TargetUser, (2) the architecture in one line like "A -> B -> C", (3) what the finished demo shows.
-- "KeySkills": 3-6 items, combining target missing skills with candidate's matching skills.
+- "KeySkills": 3-6 exact technology, language, framework, database, or tool names chosen strictly from Target Missing Skills to Learn and Candidate's Current Skills above (e.g. "React", "FastAPI", "PostgreSQL", "Docker"). NEVER use generic phrases, tasks, or concepts such as "CRUD Operations", "Business Logic Implementation", "Form Validation", "Basic Authentication", "RESTful API Design", "State Management in React", "SQL Database Modeling", or "HTML/CSS Styling".
 
 OUTPUT RULES
 - Return ONLY valid JSON. No markdown fences, no commentary, no text before or after.

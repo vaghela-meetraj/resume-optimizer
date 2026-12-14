@@ -138,3 +138,70 @@ def test_offline_fallback_not_cached_for_7_days(monkeypatch):
     assert stub.calls == 2
     assert r2.get_json()["ProviderUsed"] == "groq"
     assert r2.get_json()["AIUsed"] is True
+
+
+def test_no_jd_skills_skips_llm_and_returns_empty_projects():
+    app = create_app()
+
+    class FailIfCalledChain:
+        provider_names = ["groq"]
+
+        def __init__(self):
+            self.calls = 0
+
+        def execute(self, prompt, **kwargs):
+            self.calls += 1
+            raise AssertionError("LLMChain should not be called when JD has no recognized skills")
+
+    chain = FailIfCalledChain()
+    app.extensions["llm_chain"] = chain
+    client = app.test_client()
+
+    resp = client.post(
+        "/analyze",
+        data={
+            "resume_text": "Jane Doe Python FastAPI Docker developer with PostgreSQL experience.",
+            "job_desc": "abcdabcd" * 20,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert chain.calls == 0
+    assert body["JD Match"] == "0"
+    assert body["ProjectIdeas"] == []
+    assert body["Roadmap"] == []
+    assert body["ProviderUsed"] == "none"
+    assert body["AIUsed"] is False
+
+
+def test_all_jd_skills_matched_skips_llm_and_returns_empty_projects():
+    app = create_app()
+
+    class FailIfCalledChain:
+        provider_names = ["groq"]
+
+        def __init__(self):
+            self.calls = 0
+
+        def execute(self, prompt, **kwargs):
+            self.calls += 1
+            raise AssertionError("LLMChain should not be called when no missing skills exist")
+
+    chain = FailIfCalledChain()
+    app.extensions["llm_chain"] = chain
+    client = app.test_client()
+
+    resp = client.post(
+        "/analyze",
+        data={
+            "resume_text": "Backend Engineer proficient in Python, FastAPI, Docker, and PostgreSQL.",
+            "job_desc": "We need a Backend Engineer skilled in Python, FastAPI, Docker, and PostgreSQL.",
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert chain.calls == 0
+    assert body["MissingSkills"] == []
+    assert body["ProjectIdeas"] == []
+    assert body["ProviderUsed"] == "none"
+    assert body["AIUsed"] is False

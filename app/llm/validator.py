@@ -11,6 +11,19 @@ ALLOWED_STARTING_VERBS = {
 }
 WEAK_STARTING_VERBS = {"Wrote", "Made", "Did", "Worked"}
 OUTCOME_MARKERS = ["reducing", "eliminating", "enabling", "replacing", "cutting", "so that", "without"]
+GENERIC_NON_SKILL_PHRASES = (
+    "crud operation",
+    "business logic",
+    "form validation",
+    "basic authentication",
+    "api design",
+    "database modeling",
+    "state management",
+    "html/css styling",
+    "error handling",
+    "backend development",
+    "frontend development",
+)
 
 
 def _load_known_tools() -> Dict[str, str]:
@@ -138,6 +151,13 @@ def validate_projects(
                 problems.append(
                     f"Project {idx} KeySkills must have between 3 and 6 items, got {len(skills)}."
                 )
+
+            for skill in skills:
+                s_lower = str(skill).strip().lower()
+                if any(phrase in s_lower for phrase in GENERIC_NON_SKILL_PHRASES):
+                    problems.append(
+                        f"Project {idx} KeySkill '{skill}' is a generic concept, not a concrete technology or tool name."
+                    )
 
             if all_allowed:
                 for skill in skills:

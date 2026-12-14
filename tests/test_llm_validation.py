@@ -503,4 +503,31 @@ def test_project_generation_falls_to_gemini_if_groq_and_openrouter_fail():
     assert res["provider"] == "gemini"
 
 
+def test_validator_rejects_generic_non_skill_concepts():
+    """Generic concepts like CRUD Operations are flagged even without missing/matched lists."""
+    p1 = make_valid_project(
+        title="Clinic Intake Tracker",
+        skills=["CRUD Operations", "Form Validation", "Business Logic Implementation"]
+    )
+    p2 = make_valid_project(
+        title="Billing Assistant",
+        skills=["PostgreSQL", "FastAPI", "Docker"]
+    )
+    probs = validate_projects([p1, p2])
+    assert any("CRUD Operations" in p and "generic concept" in p for p in probs)
+    assert any("Business Logic Implementation" in p and "generic concept" in p for p in probs)
+
+
+def test_prompt_forbids_generic_non_skill_concepts():
+    from app.services.projects import build_prompt
+
+    prompt = build_prompt(
+        missing_skills=["Kubernetes", "Kafka"],
+        matched_skills=["Python"],
+        job_description="Platform Engineer with Kubernetes and Kafka experience."
+    )
+    assert "CRUD Operations" in prompt
+    assert "NEVER use generic phrases" in prompt
+
+
 
