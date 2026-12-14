@@ -1,25 +1,49 @@
+<div align="center">
+
 # Resume Optimizer
+
+A skill-gap analysis and portfolio coaching web app for software and technical roles.
 
 [![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg)](https://www.python.org/)
 [![Flask 3.1](https://img.shields.io/badge/backend-Flask%203.1-green.svg)](https://flask.palletsprojects.com/)
 [![React + Vite](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61dafb.svg)](https://react.dev/)
 
-A skill-gap analysis and portfolio coaching web application for software and technical roles. It parses a resume (PDF, DOCX, or pasted text) against a job description, computes a weighted technical skill match score, constructs a prerequisite-ordered learning roadmap, and suggests tailored portfolio projects via a multi-provider LLM fallback chain.
+<br />
+
+<img src="docs/screenshots/home.png" alt="Resume Optimizer Home" width="820" />
+
+</div>
+
+Parses a resume (PDF, DOCX, or pasted text) against a job description, computes a weighted technical skill match score, orders missing skills into a prerequisite learning roadmap, and suggests portfolio projects via a multi-provider LLM fallback chain.
 
 ---
 
-## Screenshots
+## Interface Overview
 
-| Home | Analyze |
-| :---: | :---: |
-| ![Home](docs/screenshots/home.png) | ![Analyze](docs/screenshots/analyze.png) |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/analyze.png" alt="Analyze Workspace" />
+      <sub><strong>Analyze Workspace</strong> — PDF, DOCX, pasted text, and sample demo</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/features.png" alt="Features Overview" />
+      <sub><strong>Features</strong> — ATS scoring, skill-gap guide, and roadmap</sub>
+    </td>
+  </tr>
+</table>
 
-| Features | Mobile View |
-| :---: | :---: |
-| ![Features](docs/screenshots/features.png) | <img src="docs/screenshots/mobile.png" alt="Mobile Home" width="280" /> |
-
-### Match Report (Score, Topological Roadmap & Project Ideas)
-![Match Report](docs/screenshots/results.png)
+<details>
+  <summary><strong>Match Report &amp; Mobile Views</strong> (click to expand)</summary>
+  <br />
+  <div align="center">
+    <p><strong>Match Report</strong> — Weighted score, matched/missing skills, topological roadmap, and project ideas</p>
+    <img src="docs/screenshots/results.png" alt="Match Report" width="760" />
+    <br /><br />
+    <p><strong>Mobile Layout</strong> — Responsive navigation and single-column flow</p>
+    <img src="docs/screenshots/mobile.png" alt="Mobile Home" width="260" />
+  </div>
+</details>
 
 ---
 
@@ -82,7 +106,6 @@ A skill-gap analysis and portfolio coaching web application for software and tec
 │   ├── public/              # Static assets (logo, og-preview.png)
 │   ├── src/                 # Pages (Home, Features, HowItWorks, Analyze, Results), components, API client
 │   └── vercel.json          # SPA rewrites and security headers
-├── static/ & templates/     # Flask-served static assets and Jinja2 template
 ├── tests/                   # Automated unit and integration tests
 ├── .env.example             # Environment variable template
 ├── .python-version          # Python runtime version for Render
@@ -151,7 +174,7 @@ npm run build --prefix frontend
 
 | Endpoint | Method | Auth / Rate Limit | Description |
 | :--- | :--- | :--- | :--- |
-| `/` | `GET` | None | Renders the legacy Flask UI template. |
+| `/` | `GET` | None | Returns API service status JSON. |
 | `/analyze` | `POST` | `10 per min` per IP | Accepts `resume` (PDF/DOCX) or `resume_text`, plus `job_desc`. Returns match score, skills, roadmap, and project ideas. |
 | `/health` | `GET` | None | Returns service health, NLP readiness, and configured LLM providers. |
 | `/api/cache/clear` | `POST` | `X-Admin-Token` header | Clears the in-memory project recommendation cache (disabled unless `CACHE_ADMIN_TOKEN` is set). |
