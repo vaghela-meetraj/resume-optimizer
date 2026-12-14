@@ -3,6 +3,7 @@ import logging
 import os
 from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote_plus
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +134,7 @@ def build_learning_roadmap(
                 "prerequisites": [],
                 "priority_score": round(raw_priorities.get(s, 1.0), 2),
                 "links": [
-                    {"title": f"{s} Official Documentation", "url": f"https://www.google.com/search?q={s}+official+documentation"}
+                    {"title": f"{s} Official Documentation", "url": f"https://www.google.com/search?q={quote_plus(s)}+official+documentation"}
                 ]
             })
 

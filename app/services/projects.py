@@ -22,6 +22,20 @@ def infer_role_level(job_description: str) -> str:
         return "Intermediate"
 
 
+_EMAIL_RE = re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')
+_PHONE_RE = re.compile(r'(?<!\w)(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}|\d{3}[-.\s]\d{4})(?!\w)')
+_JD_TAG_RE = re.compile(r'</?job_description\s*>', re.IGNORECASE)
+
+
+def sanitize_jd_snippet(job_description: str, max_chars: int = 650) -> str:
+    """Normalize whitespace, strip XML delimiter tags, redact emails/phones, and cap length."""
+    cleaned = re.sub(r'[\r\n]+', ' ', job_description or "").strip()
+    cleaned = _JD_TAG_RE.sub('', cleaned)
+    cleaned = _EMAIL_RE.sub('[REDACTED_EMAIL]', cleaned)
+    cleaned = _PHONE_RE.sub('[REDACTED_PHONE]', cleaned)
+    return cleaned[:max_chars].strip()
+
+
 def build_prompt(
     missing_skills: List[str],
     matched_skills: List[str],
@@ -29,11 +43,11 @@ def build_prompt(
     jd_keywords: Optional[List[str]] = None
 ) -> str:
     """
-    Prompt v2:
-    - Encloses untrusted user input within <job_description> delimiters to defend against prompt injection.
+    Prompt v2.1:
+    - Encloses untrusted user input within <job_description> delimiters (stripping embedded tags).
+    - Redacts emails and phone numbers from the 650-char JD snippet before external LLM calls.
     - Explicitly commands model to treat JD content strictly as data.
-    - Generates 2 realistic portfolio projects featuring project name, description, and required skills
-      combining target missing skills with candidate's matching skills.
+    - Generates 2 realistic portfolio projects combining target missing skills with candidate's matching skills.
     """
     level = infer_role_level(job_description)
     missing_str = ", ".join(missing_skills[:15]) if missing_skills else "General Backend/Full-Stack Engineering"
@@ -48,9 +62,7 @@ def build_prompt(
             jd_keywords = []
 
     jd_keywords_top10 = ", ".join(jd_keywords[:10]) if jd_keywords else "None specified"
-
-    # Sanitize and trim JD snippet to ~600-650 chars as per privacy specification
-    sanitized_jd_snippet = re.sub(r'[\r\n]+', ' ', job_description).strip()[:650]
+    sanitized_jd_snippet = sanitize_jd_snippet(job_description, max_chars=650)
 
     return f"""You are an elite principal engineer and career coach designing portfolio projects.
 

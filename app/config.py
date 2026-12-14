@@ -8,6 +8,7 @@ def load_config():
 
     return {
         "MAX_CONTENT_LENGTH": int(os.getenv("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)),  # 5MB strict limit
+        "MAX_TEXT_LENGTH": int(os.getenv("MAX_TEXT_LENGTH", 50000)),
         "GOOGLE_API_KEY": os.getenv("GOOGLE_API_KEY", "").strip(),
         "GROQ_API_KEY": os.getenv("GROQ_API_KEY", "").strip(),
         "OPENROUTER_API_KEY": os.getenv("OPENROUTER_API_KEY", "").strip(),

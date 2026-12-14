@@ -164,3 +164,36 @@ def test_security_headers_present(client):
     assert response.headers.get("X-Frame-Options") == "DENY"
     assert "X-Request-ID" in response.headers
 
+
+def test_text_length_limit_enforced(client, app):
+    """Oversized job_desc or resume_text must be rejected with HTTP 400."""
+    app.config["MAX_TEXT_LENGTH"] = 200
+    valid_resume = "Python developer with Docker, PostgreSQL, and FastAPI production experience."
+
+    resp_jd = client.post("/analyze", data={
+        "resume_text": valid_resume,
+        "job_desc": "A" * 201,
+    })
+    assert resp_jd.status_code == 400
+    assert "too long" in resp_jd.get_json()["error"].lower()
+
+    resp_resume = client.post("/analyze", data={
+        "resume_text": "B" * 201,
+        "job_desc": "Senior Python Developer with Docker, PostgreSQL, and FastAPI experience.",
+    })
+    assert resp_resume.status_code == 400
+    assert "too long" in resp_resume.get_json()["error"].lower()
+
+
+def test_docx_uncompressed_size_guard(monkeypatch):
+    """DOCX files exceeding uncompressed XML limit must be rejected."""
+    import app.services.pdf as pdf_mod
+
+    docx_bytes = create_minimal_docx_bytes("Python Developer with Docker, Flask, and PostgreSQL experience.")
+    monkeypatch.setattr(pdf_mod, "MAX_DOCX_UNCOMPRESSED_SIZE", 100)
+
+    docx_file = io.BytesIO(docx_bytes)
+    docx_file.filename = "bomb.docx"
+    with pytest.raises(ValueError, match="uncompressed size"):
+        extract_resume_text(uploaded_file=docx_file)
+

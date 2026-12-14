@@ -42,10 +42,23 @@ def analyze():
         file = request.files.get('resume')
         pasted_text = request.form.get('resume_text', '').strip()
         job_desc = request.form.get('job_desc', '').strip()
+        max_text_len = int(current_app.config.get("MAX_TEXT_LENGTH", 50000))
 
         if not job_desc or len(job_desc) < 50:
             return jsonify({
                 "error": "Job description is required and must be at least 50 characters.",
+                "request_id": request_id
+            }), 400
+
+        if len(job_desc) > max_text_len:
+            return jsonify({
+                "error": f"Job description is too long (maximum {max_text_len} characters).",
+                "request_id": request_id
+            }), 400
+
+        if len(pasted_text) > max_text_len:
+            return jsonify({
+                "error": f"Pasted resume text is too long (maximum {max_text_len} characters).",
                 "request_id": request_id
             }), 400
 

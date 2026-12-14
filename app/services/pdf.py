@@ -5,6 +5,8 @@ from pypdf import PdfReader
 
 
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
+MAX_DOCX_UNCOMPRESSED_SIZE = 20 * 1024 * 1024  # 20 MB limit on word/document.xml
+MAX_DOCX_TOTAL_UNCOMPRESSED_SIZE = 50 * 1024 * 1024  # 50 MB total uncompressed limit
 MAX_PAGE_COUNT = 10
 MIN_TEXT_LENGTH = 50
 
@@ -69,9 +71,18 @@ def extract_docx_bytes(file_bytes: bytes) -> str:
 
     try:
         with zipfile.ZipFile(io.BytesIO(file_bytes)) as z:
-            namelist = z.namelist()
+            infos = z.infolist()
+            namelist = {info.filename for info in infos}
             if "word/document.xml" not in namelist:
                 raise ValueError("Corrupted DOCX file: missing document stream.")
+            doc_xml_info = z.getinfo("word/document.xml")
+            if doc_xml_info.file_size > MAX_DOCX_UNCOMPRESSED_SIZE:
+                raise ValueError("DOCX document exceeds maximum allowed uncompressed size.")
+            total_uncompressed = sum(info.file_size for info in infos)
+            if total_uncompressed > MAX_DOCX_TOTAL_UNCOMPRESSED_SIZE:
+                raise ValueError("DOCX archive exceeds maximum allowed uncompressed size.")
+    except ValueError:
+        raise
     except Exception as e:
         raise ValueError(f"Corrupted or invalid DOCX archive: {e}")
 

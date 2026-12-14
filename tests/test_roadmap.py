@@ -81,7 +81,7 @@ def test_build_learning_roadmap_structure():
 
 def test_unknown_skill_fallback():
     # Skill not present in curated resources.json
-    unknown_skill = "UnicornScriptQuantum"
+    unknown_skill = "UnicornScript++"
     roadmap = build_learning_roadmap([unknown_skill])
 
     assert len(roadmap) == 1
@@ -89,5 +89,6 @@ def test_unknown_skill_fallback():
     assert item["skill"] == unknown_skill
     assert "est_hours" not in item
     assert len(item["links"]) >= 1
-    assert "UnicornScriptQuantum" in item["links"][0]["title"]
+    assert "UnicornScript++" in item["links"][0]["title"]
+    assert "UnicornScript%2B%2B" in item["links"][0]["url"]
 
