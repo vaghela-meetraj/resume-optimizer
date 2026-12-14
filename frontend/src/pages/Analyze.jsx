@@ -163,9 +163,9 @@ export default function Analyze({ isAnalyzing, setIsAnalyzing, onAnalysisSuccess
 
   const coldStartHelperText =
     elapsedSeconds >= 15
-      ? 'Still working — almost ready, thank you for waiting...'
+      ? 'Still working - almost ready, thank you for waiting...'
       : elapsedSeconds >= 4
-        ? 'Waking up analysis server — first visit can take ~30–45 seconds...'
+        ? 'Waking up analysis server - first visit can take ~30-45 seconds...'
         : null;
 
   return (

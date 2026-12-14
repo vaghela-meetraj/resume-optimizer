@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import Navbar from './components/Navbar';
@@ -57,6 +58,7 @@ export default function App() {
         </main>
 
         <PrivacyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+        <Analytics />
       </BrowserRouter>
     </ErrorBoundary>
   );

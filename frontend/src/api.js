@@ -70,7 +70,7 @@ export async function analyzeResume(formData, { timeoutMs = 75000 } = {}) {
       }
       if (response.status === 502 || response.status === 503 || response.status === 504) {
         throw new ApiError(
-          'The server is waking up or took too long to respond. It should be ready now—please retry.',
+          'The server is waking up or took too long to respond. It should be ready now - please retry.',
           { status: response.status, retryable: true }
         );
       }

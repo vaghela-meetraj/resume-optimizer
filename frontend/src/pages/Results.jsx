@@ -96,7 +96,7 @@ export default function Results({ analysisState }) {
             </p>
             {noSkillsDetected && (
               <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                No recognized technical skills were found in this job description — try including specific programming languages, frameworks, or tools.
+                No recognized technical skills were found in this job description - try including specific programming languages, frameworks, or tools.
               </p>
             )}
           </div>
@@ -239,7 +239,11 @@ export default function Results({ analysisState }) {
                 );
               })
             ) : (
-              <p className="text-sm text-gray-500">No missing skills detected for a roadmap!</p>
+              <p className="text-sm text-gray-500">
+                {noSkillsDetected
+                  ? 'No recognized technical skills were found in this job description.'
+                  : 'No missing skills detected for a roadmap!'}
+              </p>
             )}
           </div>
         </div>
@@ -313,7 +317,11 @@ export default function Results({ analysisState }) {
                 );
               })
             ) : (
-              <p className="text-sm text-gray-500">No additional projects required. Apply now!</p>
+              <p className="text-sm text-gray-500 md:col-span-2">
+                {noSkillsDetected
+                  ? 'No recognized technical skills were found in this job description, so no project ideas were generated.'
+                  : 'No additional projects required. Apply now!'}
+              </p>
             )}
           </div>
         </div>
